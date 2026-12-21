@@ -6,6 +6,7 @@ import { createServer } from "http";
 import { Server } from "socket.io";
 
 import { prisma } from "./config/prisma.js";
+import authRoutes from "./modules/auth/auth.routes.js";
 
 const app = express();
 const httpServer = createServer(app);
@@ -29,6 +30,8 @@ const io = new Server(httpServer, {
     credentials: true,
   },
 });
+
+app.use("/api/auth", authRoutes);
 
 app.get("/", (_req, res) => {
   res.json({
