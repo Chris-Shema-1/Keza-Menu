@@ -1,5 +1,5 @@
 {
-  "name": "Keza-Menu",
+  "name": "smartmenu",
   "version": "1.0.0",
   "private": true,
   "workspaces": [
@@ -14,5 +14,10 @@
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
   }
 }
