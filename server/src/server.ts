@@ -7,6 +7,8 @@ import { Server } from "socket.io";
 
 import { prisma } from "./config/prisma.js";
 import authRoutes from "./modules/auth/auth.routes.js";
+import restaurantRoutes from "./modules/restaurants/restaurant.routes.js";
+import staffRoutes from "./modules/staff/staff.routes.js";
 
 const app = express();
 const httpServer = createServer(app);
@@ -32,6 +34,8 @@ const io = new Server(httpServer, {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/restaurant", restaurantRoutes);
+app.use("/api/staff", staffRoutes);
 
 app.get("/", (_req, res) => {
   res.json({

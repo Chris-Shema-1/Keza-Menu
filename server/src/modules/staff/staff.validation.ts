@@ -1,0 +1,15 @@
+import { z } from "zod";
+
+export const createStaffSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .max(255)
+    .transform((v) => v.toLowerCase()),
+  password: z.string().min(10).max(128),
+  role: z.enum(["WAITER", "CHEF"]),
+});
+
+export type CreateStaffInput = z.infer<typeof createStaffSchema>;
