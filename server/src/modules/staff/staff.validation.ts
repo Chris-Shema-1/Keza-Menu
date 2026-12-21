@@ -12,4 +12,14 @@ export const createStaffSchema = z.object({
   role: z.enum(["WAITER", "CHEF"]),
 });
 
+export const staffStatusSchema = z.object({
+  isActive: z.boolean(),
+});
+
+export const staffRoleSchema = z.object({
+  role: z.enum(["WAITER", "CHEF"]),
+});
+
 export type CreateStaffInput = z.infer<typeof createStaffSchema>;
+export type StaffStatusInput = z.infer<typeof staffStatusSchema>;
+export type StaffRoleInput = z.infer<typeof staffRoleSchema>;

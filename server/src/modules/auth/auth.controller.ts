@@ -1,19 +1,26 @@
 import type { Request, Response } from "express";
 import bcrypt from "bcryptjs";
-import jwt, { type SignOptions } from "jsonwebtoken";
 
 import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../config/prisma.js";
-import { loginSchema, registerSchema } from "./auth.validation.js";
+import {
+  changePasswordSchema,
+  loginSchema,
+  registerSchema,
+} from "./auth.validation.js";
+import { recordAudit, getRequestIp } from "../../utils/audit.js";
+import { setRefreshCookie, clearRefreshCookie } from "../../utils/cookies.js";
+import {
+  createAccessToken,
+  issueRefreshToken,
+  revokeAllUserRefreshTokens,
+  revokeRefreshTokenByValue,
+  rotateRefreshToken,
+  REFRESH_COOKIE_NAME,
+} from "../../utils/tokens.js";
 
-const JWT_SECRET = process.env.JWT_SECRET;
-
-if (!JWT_SECRET || JWT_SECRET.length < 32) {
-  throw new Error("JWT_SECRET must be configured with at least 32 characters.");
-}
-
-const JWT_EXPIRES_IN = (process.env.JWT_EXPIRES_IN ||
-  "1d") as SignOptions["expiresIn"];
+const LOCKOUT_THRESHOLD = 5;
+const LOCKOUT_MINUTES = 15;
 
 function createSlug(name: string): string {
   const base = name
@@ -27,22 +34,6 @@ function createSlug(name: string): string {
   return base || "restaurant";
 }
 
-function createAccessToken(user: {
-  id: string;
-  restaurantId: string;
-  role: string;
-}) {
-  return jwt.sign(
-    {
-      userId: user.id,
-      restaurantId: user.restaurantId,
-      role: user.role,
-    },
-    JWT_SECRET!,
-    { expiresIn: JWT_EXPIRES_IN }
-  );
-}
-
 export async function register(req: Request, res: Response) {
   const parsed = registerSchema.safeParse(req.body);
 
@@ -54,6 +45,7 @@ export async function register(req: Request, res: Response) {
   }
 
   const { restaurantName, managerName, email, password, phone } = parsed.data;
+  const ip = getRequestIp(req);
 
   try {
     const passwordHash = await bcrypt.hash(password, 12);
@@ -61,12 +53,7 @@ export async function register(req: Request, res: Response) {
 
     const result = await prisma.$transaction(async (tx) => {
       const restaurant = await tx.restaurant.create({
-        data: {
-          name: restaurantName,
-          slug,
-          email,
-          phone,
-        },
+        data: { name: restaurantName, slug, email, phone },
       });
 
       const user = await tx.user.create({
@@ -86,10 +73,30 @@ export async function register(req: Request, res: Response) {
         },
       });
 
+      await recordAudit({
+        restaurantId: restaurant.id,
+        actorId: user.id,
+        action: "RESTAURANT_REGISTERED",
+        entityType: "RESTAURANT",
+        entityId: restaurant.id,
+        details: { slug: restaurant.slug, managerEmail: user.email },
+        ipAddress: ip,
+        tx,
+      });
+
       return { restaurant, user };
     });
 
-    const accessToken = createAccessToken(result.user);
+    const accessToken = createAccessToken({
+      id: result.user.id,
+      restaurantId: result.user.restaurantId,
+    });
+    const refresh = await issueRefreshToken({
+      id: result.user.id,
+      restaurantId: result.user.restaurantId,
+    });
+
+    setRefreshCookie(res, refresh.raw, refresh.expiresAt);
 
     return res.status(201).json({
       message: "Restaurant registered successfully.",
@@ -132,43 +139,110 @@ export async function login(req: Request, res: Response) {
   }
 
   const { restaurantSlug, email, password } = parsed.data;
+  const ip = getRequestIp(req);
+
+  const unauthorized = () =>
+    res.status(401).json({
+      message: "Invalid restaurant, email, or password.",
+    });
 
   try {
     const user = await prisma.user.findFirst({
       where: {
         email,
-        isActive: true,
-        restaurant: {
-          slug: restaurantSlug.toLowerCase(),
-        },
+        restaurant: { slug: restaurantSlug.toLowerCase() },
       },
       include: {
         restaurant: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            currency: true,
-          },
+          select: { id: true, name: true, slug: true, currency: true },
         },
       },
     });
 
-    if (!user) {
-      return res.status(401).json({
-        message: "Invalid restaurant, email, or password.",
+    if (!user) return unauthorized();
+
+    const now = new Date();
+
+    if (user.lockedUntil && user.lockedUntil > now) {
+      await recordAudit({
+        restaurantId: user.restaurantId,
+        actorId: null,
+        action: "LOGIN_LOCKED",
+        entityType: "USER",
+        entityId: user.id,
+        details: { lockedUntil: user.lockedUntil.toISOString() },
+        ipAddress: ip,
       });
+      return unauthorized();
+    }
+
+    if (!user.isActive) {
+      return unauthorized();
     }
 
     const passwordMatches = await bcrypt.compare(password, user.passwordHash);
 
     if (!passwordMatches) {
-      return res.status(401).json({
-        message: "Invalid restaurant, email, or password.",
+      const baseAttempts =
+        user.lockedUntil && user.lockedUntil <= now
+          ? 0
+          : user.failedLoginAttempts;
+      const newAttempts = baseAttempts + 1;
+      const newLockedUntil =
+        newAttempts >= LOCKOUT_THRESHOLD
+          ? new Date(now.getTime() + LOCKOUT_MINUTES * 60 * 1000)
+          : null;
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          failedLoginAttempts: newAttempts,
+          lockedUntil: newLockedUntil,
+        },
+      });
+
+      await recordAudit({
+        restaurantId: user.restaurantId,
+        actorId: null,
+        action: newLockedUntil ? "ACCOUNT_LOCKED" : "LOGIN_FAILED",
+        entityType: "USER",
+        entityId: user.id,
+        details: {
+          attempts: newAttempts,
+          lockedUntil: newLockedUntil?.toISOString() ?? null,
+        },
+        ipAddress: ip,
+      });
+
+      return unauthorized();
+    }
+
+    if (user.failedLoginAttempts !== 0 || user.lockedUntil !== null) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { failedLoginAttempts: 0, lockedUntil: null },
       });
     }
 
-    const accessToken = createAccessToken(user);
+    const accessToken = createAccessToken({
+      id: user.id,
+      restaurantId: user.restaurantId,
+    });
+    const refresh = await issueRefreshToken({
+      id: user.id,
+      restaurantId: user.restaurantId,
+    });
+
+    await recordAudit({
+      restaurantId: user.restaurantId,
+      actorId: user.id,
+      action: "LOGIN_SUCCESS",
+      entityType: "USER",
+      entityId: user.id,
+      ipAddress: ip,
+    });
+
+    setRefreshCookie(res, refresh.raw, refresh.expiresAt);
 
     return res.status(200).json({
       message: "Login successful.",
@@ -184,9 +258,212 @@ export async function login(req: Request, res: Response) {
     });
   } catch (error) {
     console.error("Login error:", error);
+    return res.status(500).json({ message: "Unable to log in." });
+  }
+}
 
+export async function refresh(req: Request, res: Response) {
+  const cookies = req.cookies as Record<string, string> | undefined;
+  const raw = cookies?.[REFRESH_COOKIE_NAME];
+  const ip = getRequestIp(req);
+
+  if (!raw) {
+    return res.status(401).json({
+      message: "No refresh token supplied.",
+    });
+  }
+
+  try {
+    const result = await rotateRefreshToken(raw);
+
+    if (result.status === "ok") {
+      const accessToken = createAccessToken({
+        id: result.userId,
+        restaurantId: result.restaurantId,
+      });
+
+      await recordAudit({
+        restaurantId: result.restaurantId,
+        actorId: result.userId,
+        action: "TOKEN_REFRESHED",
+        entityType: "USER",
+        entityId: result.userId,
+        ipAddress: ip,
+      });
+
+      setRefreshCookie(res, result.raw, result.expiresAt);
+
+      return res.status(200).json({
+        message: "Access token refreshed.",
+        accessToken,
+      });
+    }
+
+    if (result.status === "reused") {
+      await recordAudit({
+        restaurantId: result.restaurantId,
+        actorId: null,
+        action: "REFRESH_REUSE_DETECTED",
+        entityType: "USER",
+        entityId: result.userId,
+        details: { consequence: "all_tokens_revoked" },
+        ipAddress: ip,
+      });
+      clearRefreshCookie(res);
+      return res.status(401).json({
+        message: "Refresh token reuse detected. All sessions revoked.",
+      });
+    }
+
+    clearRefreshCookie(res);
+    return res.status(401).json({
+      message: "Invalid or expired refresh token.",
+    });
+  } catch (error) {
+    console.error("Refresh error:", error);
+    return res.status(500).json({ message: "Unable to refresh token." });
+  }
+}
+
+export async function logout(req: Request, res: Response) {
+  const cookies = req.cookies as Record<string, string> | undefined;
+  const raw = cookies?.[REFRESH_COOKIE_NAME];
+  const ip = getRequestIp(req);
+
+  try {
+    if (raw) {
+      await revokeRefreshTokenByValue(raw);
+      if (req.auth) {
+        await recordAudit({
+          restaurantId: req.auth.restaurantId,
+          actorId: req.auth.userId,
+          action: "LOGOUT",
+          entityType: "USER",
+          entityId: req.auth.userId,
+          ipAddress: ip,
+        });
+      }
+    }
+
+    clearRefreshCookie(res);
+    return res.status(200).json({ message: "Logged out." });
+  } catch (error) {
+    console.error("Logout error:", error);
+    return res.status(500).json({ message: "Unable to log out." });
+  }
+}
+
+export async function logoutAll(req: Request, res: Response) {
+  if (!req.auth) {
+    return res.status(401).json({ message: "Authentication required." });
+  }
+
+  const ip = getRequestIp(req);
+
+  try {
+    const count = await revokeAllUserRefreshTokens(
+      req.auth.userId,
+      req.auth.restaurantId
+    );
+
+    await recordAudit({
+      restaurantId: req.auth.restaurantId,
+      actorId: req.auth.userId,
+      action: "LOGOUT_ALL",
+      entityType: "USER",
+      entityId: req.auth.userId,
+      details: { revokedCount: count },
+      ipAddress: ip,
+    });
+
+    clearRefreshCookie(res);
+    return res.status(200).json({
+      message: "All sessions revoked.",
+      revokedCount: count,
+    });
+  } catch (error) {
+    console.error("Logout-all error:", error);
+    return res.status(500).json({ message: "Unable to revoke sessions." });
+  }
+}
+
+export async function changePassword(req: Request, res: Response) {
+  if (!req.auth) {
+    return res.status(401).json({ message: "Authentication required." });
+  }
+
+  const parsed = changePasswordSchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: "Invalid password change request.",
+      errors: parsed.error.flatten(),
+    });
+  }
+
+  const { currentPassword, newPassword } = parsed.data;
+  const ip = getRequestIp(req);
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.auth.userId },
+      select: { id: true, restaurantId: true, passwordHash: true },
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found." });
+    }
+
+    const currentMatches = await bcrypt.compare(
+      currentPassword,
+      user.passwordHash
+    );
+
+    if (!currentMatches) {
+      return res.status(400).json({
+        message: "Current password is incorrect.",
+      });
+    }
+
+    const sameAsOld = await bcrypt.compare(newPassword, user.passwordHash);
+    if (sameAsOld) {
+      return res.status(400).json({
+        message: "New password must differ from the current password.",
+      });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash: newHash },
+      });
+
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      await recordAudit({
+        restaurantId: user.restaurantId,
+        actorId: user.id,
+        action: "PASSWORD_CHANGED",
+        entityType: "USER",
+        entityId: user.id,
+        ipAddress: ip,
+        tx,
+      });
+    });
+
+    clearRefreshCookie(res);
+    return res.status(200).json({
+      message: "Password changed. Please sign in again.",
+    });
+  } catch (error) {
+    console.error("Change password error:", error);
     return res.status(500).json({
-      message: "Unable to log in.",
+      message: "Unable to change password.",
     });
   }
 }
