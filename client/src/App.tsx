@@ -6,6 +6,10 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import LoginPage from "./pages/auth/LoginPage";
 import DashboardPage from "./pages/manager/DashboardPage";
 import RestaurantProfilePage from "./pages/manager/RestaurantProfilePage";
+import MenuPage from "./pages/manager/MenuPage";
+import CategoriesPage from "./pages/manager/CategoriesPage";
+import TablesPage from "./pages/manager/TablesPage";
+import StaffPage from "./pages/manager/StaffPage";
 import PaymentsPage from "./pages/waiter/PaymentsPage";
 import KitchenPage from "./pages/chef/KitchenPage";
 import CustomerPage from "./pages/customer/CustomerPage";
@@ -91,9 +95,10 @@ function App() {
             <Route path="/r/:slug/manager" element={<ManagerLayout />}>
               <Route index element={<DashboardPage />} />
               <Route path="profile" element={<RestaurantProfilePage />} />
-              <Route path="menu" element={<ComingSoonPage title="Menu management" />} />
-              <Route path="tables" element={<ComingSoonPage title="Table management" />} />
-              <Route path="staff" element={<ComingSoonPage title="Staff management" />} />
+              <Route path="menu" element={<MenuPage />} />
+              <Route path="categories" element={<CategoriesPage />} />
+              <Route path="tables" element={<TablesPage />} />
+              <Route path="staff" element={<StaffPage />} />
               <Route path="settings" element={<ComingSoonPage title="Settings" />} />
             </Route>
           </Route>

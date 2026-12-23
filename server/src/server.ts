@@ -13,6 +13,10 @@ import staffRoutes from "./modules/staff/staff.routes.js";
 import publicRoutes from "./modules/public/public.routes.js";
 import guestRoutes from "./modules/guest/guest.routes.js";
 import paymentRoutes from "./modules/payments/payment.routes.js";
+import categoryRoutes from "./modules/categories/category.routes.js";
+import menuItemRoutes from "./modules/menu-items/menuItem.routes.js";
+import tableRoutes from "./modules/tables/table.routes.js";
+import managerRoutes from "./modules/manager/manager.routes.js";
 import { installSocketAuth } from "./sockets/auth.js";
 
 const app = express();
@@ -45,6 +49,10 @@ app.use("/api/staff", staffRoutes);
 app.use("/api/public", publicRoutes);
 app.use("/api/guest", guestRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/menu-items", menuItemRoutes);
+app.use("/api/tables", tableRoutes);
+app.use("/api/manager", managerRoutes);
 
 app.get("/", (_req, res) => {
   res.json({

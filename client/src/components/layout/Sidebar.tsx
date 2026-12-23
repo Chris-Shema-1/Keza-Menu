@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   Store,
   Utensils,
+  Layers,
   Table2,
   Users,
   Settings,
@@ -21,10 +22,11 @@ export default function Sidebar({ open, onClose, basePath }: Props) {
 
   const navigation = [
     { label: "Overview", path: `${basePath}`, icon: LayoutDashboard, end: true },
+    { label: "Menu", path: `${basePath}/menu`, icon: Utensils },
+    { label: "Categories", path: `${basePath}/categories`, icon: Layers },
+    { label: "Tables & QR", path: `${basePath}/tables`, icon: Table2 },
+    { label: "Staff", path: `${basePath}/staff`, icon: Users },
     { label: "Restaurant profile", path: `${basePath}/profile`, icon: Store },
-    { label: "Menu", path: `${basePath}/menu`, icon: Utensils, soon: true },
-    { label: "Tables", path: `${basePath}/tables`, icon: Table2, soon: true },
-    { label: "Staff", path: `${basePath}/staff`, icon: Users, soon: true },
   ];
 
   return (
@@ -52,7 +54,7 @@ export default function Sidebar({ open, onClose, basePath }: Props) {
         <div className="sidebar-label">WORKSPACE</div>
 
         <nav className="sidebar-navigation">
-          {navigation.map(({ label, path, icon: Icon, end, soon }) => (
+          {navigation.map(({ label, path, icon: Icon, end }) => (
             <NavLink
               key={path}
               to={path}
@@ -64,7 +66,6 @@ export default function Sidebar({ open, onClose, basePath }: Props) {
             >
               <Icon size={18} strokeWidth={1.8} />
               <span>{label}</span>
-              {soon ? <span className="nav-coming-soon">Soon</span> : null}
             </NavLink>
           ))}
         </nav>
