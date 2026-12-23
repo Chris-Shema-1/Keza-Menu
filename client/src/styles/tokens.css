@@ -1,0 +1,35 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap");
+
+:root {
+  --color-background: #F7F6F2;
+  --color-surface: #FFFFFF;
+  --color-foreground: #22231F;
+  --color-primary: #315C4C;
+  --color-primary-hover: #264A3D;
+
+  --color-secondary: #77766F;
+  --color-border: #E5E2DA;
+  --color-muted: #EAE8E1;
+
+  --color-success: #47765B;
+  --color-warning: #A77B39;
+  --color-danger: #A34E46;
+
+  --font-interface: "Inter", sans-serif;
+  --font-editorial: "Playfair Display", serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+
+  --shadow-soft: 0 2px 12px rgba(34, 35, 31, 0.04);
+}

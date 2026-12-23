@@ -55,14 +55,17 @@ enum NotificationType {
 }
 
 model Restaurant {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  email     String?
-  phone     String?
-  currency  String   @default("RWF")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  email       String?
+  phone       String?
+  description String?
+  address     String?
+  logoUrl     String?
+  currency    String   @default("RWF")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   users         User[]
   tables        DiningTable[]
