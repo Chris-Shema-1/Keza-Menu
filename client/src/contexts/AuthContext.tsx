@@ -9,17 +9,19 @@ import {
 
 import { api } from "../services/api";
 import { authSession } from "../services/authSession";
-import type { AuthResponse, AuthUser } from "../types/auth";
+import type { AuthResponse, AuthUser, Restaurant } from "../types/auth";
 
 interface AuthContextType {
   user: AuthUser | null;
+  restaurant: Restaurant | null;
   loading: boolean;
   login: (
     restaurantSlug: string,
     email: string,
     password: string,
-  ) => Promise<void>;
+  ) => Promise<AuthUser>;
   logout: () => Promise<void>;
+  refreshRestaurant: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,22 +30,34 @@ let restorePromise: Promise<void> | null = null;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [loading, setLoading] = useState(true);
 
   const clearSession = useCallback(() => {
     authSession.clear();
     setUser(null);
+    setRestaurant(null);
   }, []);
 
-  const loadCurrentUser = useCallback(async () => {
-    const response = await api.get<{ user: AuthUser }>("/api/auth/me");
+  /** Load user + their restaurant in parallel. Both are needed before any
+   *  slug-aware route can resolve, so we await them together before marking
+   *  the session restored. */
+  const loadCurrentUserAndRestaurant = useCallback(async () => {
+    const [userRes, restaurantRes] = await Promise.all([
+      api.get<{ user: AuthUser }>("/api/auth/me"),
+      api.get<{ restaurant: Restaurant }>("/api/restaurant/me"),
+    ]);
 
-    const currentUser = response.data.user;
+    authSession.setUser(userRes.data.user);
+    setUser(userRes.data.user);
+    setRestaurant(restaurantRes.data.restaurant);
 
-    authSession.setUser(currentUser);
-    setUser(currentUser);
+    return userRes.data.user;
+  }, []);
 
-    return currentUser;
+  const refreshRestaurant = useCallback(async () => {
+    const res = await api.get<{ restaurant: Restaurant }>("/api/restaurant/me");
+    setRestaurant(res.data.restaurant);
   }, []);
 
   useEffect(() => {
@@ -59,12 +73,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
           const token = response.data.accessToken ?? response.data.token;
 
-          if (!token) {
-            throw new Error("No access token returned.");
-          }
+          if (!token) throw new Error("No access token returned.");
 
           authSession.setToken(token);
-          await loadCurrentUser();
+          await loadCurrentUserAndRestaurant();
         } catch {
           clearSession();
         }
@@ -77,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       authSession.setUnauthorizedHandler(() => {});
     };
-  }, [clearSession, loadCurrentUser]);
+  }, [clearSession, loadCurrentUserAndRestaurant]);
 
   const login = async (
     restaurantSlug: string,
@@ -91,15 +103,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     const token = response.data.accessToken ?? response.data.token;
-
-    if (!token) {
-      throw new Error("Login response did not contain an access token.");
-    }
+    if (!token) throw new Error("Login response did not contain an access token.");
 
     authSession.setToken(token);
 
     try {
-      await loadCurrentUser();
+      return await loadCurrentUserAndRestaurant();
     } catch (error) {
       clearSession();
       throw error;
@@ -115,7 +124,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{ user, restaurant, loading, login, logout, refreshRestaurant }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -123,10 +134,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider.");
-  }
-
+  if (!context) throw new Error("useAuth must be used inside AuthProvider.");
   return context;
 }

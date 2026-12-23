@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Store } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { restaurantService } from "../../services/restaurant.service";
 import type { Restaurant } from "../../types/auth";
 import PageHeader from "../../components/ui/PageHeader";
@@ -8,6 +8,8 @@ import PageHeader from "../../components/ui/PageHeader";
 export default function DashboardPage() {
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [loading, setLoading] = useState(true);
+  const params = useParams<{ slug: string }>();
+  const profilePath = `/r/${params.slug}/manager/profile`;
 
   useEffect(() => {
     restaurantService
@@ -38,7 +40,7 @@ export default function DashboardPage() {
             "Your restaurant's operations start here."}
         </p>
 
-        <Link to="/manager/profile" className="text-link">
+        <Link to={profilePath} className="text-link">
           Manage restaurant profile <ArrowUpRight size={16} />
         </Link>
       </section>
@@ -64,7 +66,7 @@ export default function DashboardPage() {
           </div>
 
           <Link
-            to="/manager/profile"
+            to={profilePath}
             className="setup-action"
             aria-label="Edit restaurant profile"
           >

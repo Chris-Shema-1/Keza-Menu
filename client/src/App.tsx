@@ -1,19 +1,29 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 
-import { AuthProvider } from "./contexts/AuthContext";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
 import LoginPage from "./pages/auth/LoginPage";
 import DashboardPage from "./pages/manager/DashboardPage";
 import RestaurantProfilePage from "./pages/manager/RestaurantProfilePage";
+import PaymentsPage from "./pages/waiter/PaymentsPage";
+import KitchenPage from "./pages/chef/KitchenPage";
+import CustomerPage from "./pages/customer/CustomerPage";
 
 import ManagerLayout from "./components/layout/ManagerLayout";
+import WaiterLayout from "./components/layout/WaiterLayout";
+import ChefLayout from "./components/layout/ChefLayout";
 
 function UnauthorizedPage() {
+  const { restaurant } = useAuth();
+  const to = restaurant ? `/r/${restaurant.slug}/login` : "/";
   return (
     <div className="screen-loader">
       <h2>Access denied</h2>
-      <p>You do not have permission to access this page.</p>
+      <p>You do not have permission to open this page.</p>
+      <p>
+        <a href={to}>Return to sign in</a>
+      </p>
     </div>
   );
 }
@@ -28,44 +38,87 @@ function ComingSoonPage({ title }: { title: string }) {
   );
 }
 
+/** Root landing: if already authenticated, bounce to the user's role dashboard.
+ *  Otherwise ask for a restaurant slug. */
+function RootLanding() {
+  const { user, restaurant, loading } = useAuth();
+
+  if (loading) return <div className="screen-loader">Loading…</div>;
+
+  if (user && restaurant) {
+    return (
+      <Navigate
+        to={`/r/${restaurant.slug}/${user.role.toLowerCase()}`}
+        replace
+      />
+    );
+  }
+
+  return (
+    <main className="root-landing">
+      <h1>SmartMenu</h1>
+      <p>
+        To sign in, open your restaurant-specific URL
+        (<code>/r/your-restaurant/login</code>). Customers reach the menu by
+        scanning the QR code on their table.
+      </p>
+    </main>
+  );
+}
+
+function SlugRedirect({ to }: { to: "login" | "manager" | "waiter" | "chef" }) {
+  const { slug } = useParams<{ slug: string }>();
+  return <Navigate to={`/r/${slug}/${to}`} replace />;
+}
+
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          {/* Public customer QR access */}
+          <Route path="/r/:slug/t/:qrToken" element={<CustomerPage />} />
 
+          {/* Staff login per restaurant */}
+          <Route path="/r/:slug/login" element={<LoginPage />} />
+
+          {/* Legacy /login redirects to /r/:slug/login once slug is known;
+              without a slug just show the root landing. */}
+          <Route path="/login" element={<RootLanding />} />
+
+          {/* Manager */}
           <Route element={<ProtectedRoute allowedRoles={["MANAGER"]} />}>
-            <Route path="/manager" element={<ManagerLayout />}>
+            <Route path="/r/:slug/manager" element={<ManagerLayout />}>
               <Route index element={<DashboardPage />} />
               <Route path="profile" element={<RestaurantProfilePage />} />
-
-              <Route
-                path="menu"
-                element={<ComingSoonPage title="Menu management" />}
-              />
-
-              <Route
-                path="tables"
-                element={<ComingSoonPage title="Table management" />}
-              />
-
-              <Route
-                path="staff"
-                element={<ComingSoonPage title="Staff management" />}
-              />
-
-              <Route
-                path="settings"
-                element={<ComingSoonPage title="Settings" />}
-              />
+              <Route path="menu" element={<ComingSoonPage title="Menu management" />} />
+              <Route path="tables" element={<ComingSoonPage title="Table management" />} />
+              <Route path="staff" element={<ComingSoonPage title="Staff management" />} />
+              <Route path="settings" element={<ComingSoonPage title="Settings" />} />
             </Route>
           </Route>
 
+          {/* Waiter */}
+          <Route element={<ProtectedRoute allowedRoles={["WAITER", "MANAGER"]} />}>
+            <Route path="/r/:slug/waiter" element={<WaiterLayout />}>
+              <Route index element={<PaymentsPage />} />
+            </Route>
+          </Route>
+
+          {/* Chef */}
+          <Route element={<ProtectedRoute allowedRoles={["CHEF", "MANAGER"]} />}>
+            <Route path="/r/:slug/chef" element={<ChefLayout />}>
+              <Route index element={<KitchenPage />} />
+            </Route>
+          </Route>
+
+          {/* Bare /r/:slug -> /r/:slug/login. If a session exists, LoginPage bounces
+              the user to their actual role dashboard. */}
+          <Route path="/r/:slug" element={<SlugRedirect to="login" />} />
+
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
-          <Route path="/" element={<Navigate to="/manager" replace />} />
-
+          <Route path="/" element={<RootLanding />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
