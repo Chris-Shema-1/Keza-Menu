@@ -10,6 +10,10 @@ import { prisma } from "./config/prisma.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import restaurantRoutes from "./modules/restaurants/restaurant.routes.js";
 import staffRoutes from "./modules/staff/staff.routes.js";
+import publicRoutes from "./modules/public/public.routes.js";
+import guestRoutes from "./modules/guest/guest.routes.js";
+import paymentRoutes from "./modules/payments/payment.routes.js";
+import { installSocketAuth } from "./sockets/auth.js";
 
 const app = express();
 const httpServer = createServer(app);
@@ -38,6 +42,9 @@ const io = new Server(httpServer, {
 app.use("/api/auth", authRoutes);
 app.use("/api/restaurant", restaurantRoutes);
 app.use("/api/staff", staffRoutes);
+app.use("/api/public", publicRoutes);
+app.use("/api/guest", guestRoutes);
+app.use("/api/payments", paymentRoutes);
 
 app.get("/", (_req, res) => {
   res.json({
@@ -72,13 +79,7 @@ app.get("/api/health/db", async (_req, res) => {
   }
 });
 
-io.on("connection", (socket) => {
-  console.log(`Client connected: ${socket.id}`);
-
-  socket.on("disconnect", () => {
-    console.log(`Client disconnected: ${socket.id}`);
-  });
-});
+installSocketAuth(io);
 
 httpServer.listen(PORT, () => {
   console.log(`SmartMenu API running on port ${PORT}`);

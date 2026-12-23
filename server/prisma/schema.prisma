@@ -52,6 +52,28 @@ enum NotificationType {
   ITEM_READY
   ORDER_UPDATED
   SESSION_CLOSED
+  PAYMENT_REQUESTED
+  PAYMENT_CONFIRMED
+}
+
+enum PaymentMethod {
+  CASH
+  MOBILE_MONEY
+  CARD
+  OTHER
+}
+
+enum PaymentRequestStatus {
+  PENDING
+  ACKNOWLEDGED
+  FULFILLED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
 }
 
 model Restaurant {
@@ -67,14 +89,16 @@ model Restaurant {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users         User[]
-  tables        DiningTable[]
-  sessions      TableSession[]
-  categories    MenuCategory[]
-  menuItems     MenuItem[]
-  orders        Order[]
-  orderItems    OrderItem[]
-  notifications Notification[]
+  users           User[]
+  tables          DiningTable[]
+  sessions        TableSession[]
+  categories      MenuCategory[]
+  menuItems       MenuItem[]
+  orders          Order[]
+  orderItems      OrderItem[]
+  notifications   Notification[]
+  paymentRequests PaymentRequest[]
+  payments        Payment[]
 }
 
 model User {
@@ -90,11 +114,13 @@ model User {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  restaurant    Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  createdOrders Order[]        @relation("OrderCreator")
-  assignedItems OrderItem[]    @relation("ChefAssignment")
-  notifications Notification[]
-  refreshTokens RefreshToken[]
+  restaurant                Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  createdOrders             Order[]          @relation("OrderCreator")
+  assignedItems             OrderItem[]      @relation("ChefAssignment")
+  notifications             Notification[]
+  refreshTokens             RefreshToken[]
+  confirmedPayments         Payment[]        @relation("PaymentConfirmer")
+  acknowledgedPaymentRequests PaymentRequest[] @relation("PaymentAcknowledger")
 
   @@unique([restaurantId, email])
   @@unique([id, restaurantId])
@@ -148,16 +174,20 @@ model DiningTable {
 }
 
 model TableSession {
-  id           String             @id @default(cuid())
-  restaurantId String
-  tableId      String
-  status       TableSessionStatus @default(OPEN)
-  openedAt     DateTime           @default(now())
-  closedAt     DateTime?
+  id            String             @id @default(cuid())
+  restaurantId  String
+  tableId       String
+  status        TableSessionStatus @default(OPEN)
+  paymentStatus PaymentStatus      @default(UNPAID)
+  openedAt      DateTime           @default(now())
+  closedAt      DateTime?
+  paidAt        DateTime?
 
-  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  table      DiningTable @relation(fields: [tableId, restaurantId], references: [id, restaurantId])
-  orders     Order[]
+  restaurant      Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table           DiningTable      @relation(fields: [tableId, restaurantId], references: [id, restaurantId])
+  orders          Order[]
+  paymentRequests PaymentRequest[]
+  payments        Payment[]
 
   @@unique([id, restaurantId])
   @@index([restaurantId, status])
@@ -268,4 +298,49 @@ model Notification {
   user       User       @relation(fields: [userId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
 
   @@index([restaurantId, userId, readAt])
+}
+
+model PaymentRequest {
+  id               String               @id @default(cuid())
+  restaurantId     String
+  sessionId        String
+  tableId          String
+  amountDue        Decimal              @db.Decimal(10, 2)
+  status           PaymentRequestStatus @default(PENDING)
+  acknowledgedById String?
+  acknowledgedAt   DateTime?
+  fulfilledAt      DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  restaurant     Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  session        TableSession @relation(fields: [sessionId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  acknowledgedBy User?        @relation("PaymentAcknowledger", fields: [acknowledgedById], references: [id])
+  payments       Payment[]
+
+  @@unique([id, restaurantId])
+  @@index([restaurantId, status, createdAt])
+  @@index([sessionId, status])
+}
+
+model Payment {
+  id               String        @id @default(cuid())
+  restaurantId     String
+  sessionId        String
+  paymentRequestId String?
+  confirmedById    String
+  amount           Decimal       @db.Decimal(10, 2)
+  currency         String
+  method           PaymentMethod
+  confirmedAt      DateTime      @default(now())
+  createdAt        DateTime      @default(now())
+
+  restaurant     Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  session        TableSession    @relation(fields: [sessionId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  paymentRequest PaymentRequest? @relation(fields: [paymentRequestId], references: [id])
+  confirmedBy    User            @relation("PaymentConfirmer", fields: [confirmedById], references: [id])
+
+  @@index([restaurantId, confirmedAt])
+  @@index([sessionId, confirmedAt])
 }
