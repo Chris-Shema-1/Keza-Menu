@@ -1,0 +1,282 @@
+{
+  "generatedAt": "2026-12-25T14:01:01.369Z",
+  "total": 38,
+  "passed": 38,
+  "failed": 0,
+  "restaurantA": {
+    "slug": "qa-restaurant-qamy325wh7ylja",
+    "email": "qamy325wh7ylja@qa.local"
+  },
+  "restaurantB": {
+    "slug": "qa-restaurant-qamy325wh7ikev",
+    "email": "qamy325wh7ikev@qa.local"
+  },
+  "results": [
+    {
+      "id": "A01",
+      "name": "Register restaurant A + manager",
+      "passed": true,
+      "detail": "slug=qa-restaurant-qamy325wh7ylja",
+      "ts": "2026-12-25T14:00:44.272Z"
+    },
+    {
+      "id": "A02",
+      "name": "Register restaurant B + manager",
+      "passed": true,
+      "detail": "slug=qa-restaurant-qamy325wh7ikev",
+      "ts": "2026-12-25T14:00:45.337Z"
+    },
+    {
+      "id": "A03",
+      "name": "Login A returns access + refresh cookie",
+      "passed": true,
+      "detail": "cookie=present",
+      "ts": "2026-12-25T14:00:45.959Z"
+    },
+    {
+      "id": "A04",
+      "name": "Wrong password returns 401",
+      "passed": true,
+      "detail": "status=401",
+      "ts": "2026-12-25T14:00:46.566Z"
+    },
+    {
+      "id": "A05",
+      "name": "Wrong slug returns 401 (no leak)",
+      "passed": true,
+      "detail": "status=401",
+      "ts": "2026-12-25T14:00:46.572Z"
+    },
+    {
+      "id": "A06",
+      "name": "Refresh rotates access + cookie",
+      "passed": true,
+      "detail": "status=200",
+      "ts": "2026-12-25T14:00:47.208Z"
+    },
+    {
+      "id": "A07",
+      "name": "Reused refresh cookie rejected",
+      "passed": true,
+      "detail": "status=401",
+      "ts": "2026-12-25T14:00:47.218Z"
+    },
+    {
+      "id": "B01",
+      "name": "Manager creates category",
+      "passed": true,
+      "detail": "id=cmy32615h00fctgv7el7f4ofn",
+      "ts": "2026-12-25T14:00:48.717Z"
+    },
+    {
+      "id": "B02",
+      "name": "Manager creates food + drink items",
+      "passed": true,
+      "detail": "food=5000.00 drink=2000.00",
+      "ts": "2026-12-25T14:00:48.770Z"
+    },
+    {
+      "id": "B03",
+      "name": "Manager creates table + QR",
+      "passed": true,
+      "detail": "qr=DCm8xbWn…",
+      "ts": "2026-12-25T14:00:48.788Z"
+    },
+    {
+      "id": "B04",
+      "name": "Setup restaurant B category + item + table",
+      "passed": true,
+      "detail": "",
+      "ts": "2026-12-25T14:00:48.830Z"
+    },
+    {
+      "id": "C01",
+      "name": "Manager A cannot read B's category",
+      "passed": true,
+      "detail": "status=404",
+      "ts": "2026-12-25T14:00:48.849Z"
+    },
+    {
+      "id": "C02",
+      "name": "Manager A cannot delete B's menu item",
+      "passed": true,
+      "detail": "status=404",
+      "ts": "2026-12-25T14:00:48.866Z"
+    },
+    {
+      "id": "C03",
+      "name": "Manager A cannot read B's table",
+      "passed": true,
+      "detail": "status=404",
+      "ts": "2026-12-25T14:00:49.044Z"
+    },
+    {
+      "id": "D01",
+      "name": "Manager creates waiter + chef and they log in",
+      "passed": true,
+      "detail": "",
+      "ts": "2026-12-25T14:00:54.234Z"
+    },
+    {
+      "id": "D02",
+      "name": "Waiter cannot create menu items",
+      "passed": true,
+      "detail": "status=403",
+      "ts": "2026-12-25T14:00:54.243Z"
+    },
+    {
+      "id": "D03",
+      "name": "Chef cannot create staff",
+      "passed": true,
+      "detail": "status=403",
+      "ts": "2026-12-25T14:00:54.247Z"
+    },
+    {
+      "id": "E01",
+      "name": "Guest QR issues token + session",
+      "passed": true,
+      "detail": "session=cmy3265f…",
+      "ts": "2026-12-25T14:00:54.271Z"
+    },
+    {
+      "id": "E02",
+      "name": "Invalid QR token rejected",
+      "passed": true,
+      "detail": "status=404",
+      "ts": "2026-12-25T14:00:54.278Z"
+    },
+    {
+      "id": "E03",
+      "name": "Guest sees A menu with FOOD item",
+      "passed": true,
+      "detail": "cats=1",
+      "ts": "2026-12-25T14:00:54.313Z"
+    },
+    {
+      "id": "E04",
+      "name": "Guest cannot order cross-tenant item",
+      "passed": true,
+      "detail": "status=400",
+      "ts": "2026-12-25T14:00:54.334Z"
+    },
+    {
+      "id": "E05",
+      "name": "Guest places food + drink order",
+      "passed": true,
+      "detail": "#1",
+      "ts": "2026-12-25T14:00:54.535Z"
+    },
+    {
+      "id": "E06",
+      "name": "Server ignores client-supplied unitPrice",
+      "passed": true,
+      "detail": "expected=5000 got=5000",
+      "ts": "2026-12-25T14:00:54.919Z"
+    },
+    {
+      "id": "E07",
+      "name": "Receipt subtotal aggregates every order",
+      "passed": true,
+      "detail": "expected=17000 got=17000",
+      "ts": "2026-12-25T14:00:54.934Z"
+    },
+    {
+      "id": "F01",
+      "name": "Parallel guest orders get unique order numbers (5)",
+      "passed": true,
+      "detail": "assigned=5 unique=5",
+      "ts": "2026-12-25T14:00:55.258Z"
+    },
+    {
+      "id": "F02",
+      "name": "Two chefs race to accept — only one wins",
+      "passed": true,
+      "detail": "ok=1 conflict=1 statuses=409,200",
+      "ts": "2026-12-25T14:00:57.885Z"
+    },
+    {
+      "id": "F03",
+      "name": "Second QR scan reuses active session",
+      "passed": true,
+      "detail": "sess=cmy3265f…",
+      "ts": "2026-12-25T14:00:57.894Z"
+    },
+    {
+      "id": "G01",
+      "name": "Guest requests payment",
+      "passed": true,
+      "detail": "status=201 id=cmy32689…",
+      "ts": "2026-12-25T14:00:57.927Z"
+    },
+    {
+      "id": "G02",
+      "name": "Duplicate payment request handled safely",
+      "passed": true,
+      "detail": "status=200",
+      "ts": "2026-12-25T14:00:57.952Z"
+    },
+    {
+      "id": "G03",
+      "name": "Waiter B cannot confirm A's payment",
+      "passed": true,
+      "detail": "status=404",
+      "ts": "2026-12-25T14:01:00.408Z"
+    },
+    {
+      "id": "G04",
+      "name": "Waiter A confirms full payment",
+      "passed": true,
+      "detail": "status=200 amount=27000 text={\"payment\":{\"id\":\"cmy326a7h00hatgv73khx2scz\",\"amount\":\"27000.00\",\"method\":\"CASH\",\"confirmedAt\":\"2026-12-25T14:01:00.461Z",
+      "ts": "2026-12-25T14:01:00.461Z"
+    },
+    {
+      "id": "G05",
+      "name": "Receipt marked PAID after full payment",
+      "passed": true,
+      "detail": "status=PAID",
+      "ts": "2026-12-25T14:01:00.476Z"
+    },
+    {
+      "id": "H01",
+      "name": "Session close rejected while items outstanding",
+      "passed": true,
+      "detail": "status=409",
+      "ts": "2026-12-25T14:01:00.508Z"
+    },
+    {
+      "id": "I01",
+      "name": "Garbage bearer rejected 401",
+      "passed": true,
+      "detail": "status=401",
+      "ts": "2026-12-25T14:01:00.518Z"
+    },
+    {
+      "id": "I02",
+      "name": "SQL-injection-shaped email rejected",
+      "passed": true,
+      "detail": "status=400",
+      "ts": "2026-12-25T14:01:00.537Z"
+    },
+    {
+      "id": "I03",
+      "name": "CORS allows configured client origin",
+      "passed": true,
+      "detail": "header=http://localhost:5173",
+      "ts": "2026-12-25T14:01:00.551Z"
+    },
+    {
+      "id": "I04",
+      "name": "Weak password rejected 400",
+      "passed": true,
+      "detail": "status=400",
+      "ts": "2026-12-25T14:01:00.570Z"
+    },
+    {
+      "id": "I05",
+      "name": "Public endpoint rate-limit returns 429",
+      "passed": true,
+      "detail": "429 reached",
+      "ts": "2026-12-25T14:01:01.369Z"
+    }
+  ]
+}
