@@ -6,6 +6,7 @@ import { buildReceipt } from "../receipt/receipt.service.js";
 import { createGuestOrderSchema } from "./guest.validation.js";
 import { emitToSession, emitToRestaurantStaff } from "../../sockets/emitters.js";
 import { recordAudit } from "../../utils/audit.js";
+import { allocateOrderNumberWithRetry } from "../orders/order.lifecycle.js";
 
 export async function getGuestSession(req: Request, res: Response) {
   const { sessionId, restaurantId } = req.guest!;
@@ -86,89 +87,88 @@ export async function createGuestOrder(req: Request, res: Response) {
   const { items, notes } = parsed.data;
 
   try {
-    const order = await prisma.$transaction(async (tx) => {
-      const session = await tx.tableSession.findFirst({
-        where: { id: sessionId, restaurantId, status: "OPEN" },
-        select: { id: true },
-      });
-      if (!session) throw new Error("SESSION_CLOSED");
+    // Concurrent guest orders may read the same max orderNumber; the unique
+    // constraint on (restaurantId, orderNumber) will reject one of them (P2002).
+    // Retry a bounded number of times before giving up.
+    const order = await allocateOrderNumberWithRetry(async (nextOrderNumber) =>
+      prisma.$transaction(async (tx) => {
+        const session = await tx.tableSession.findFirst({
+          where: { id: sessionId, restaurantId, status: "OPEN" },
+          select: { id: true },
+        });
+        if (!session) throw new Error("SESSION_CLOSED");
 
-      const menuItemIds = Array.from(new Set(items.map((i) => i.menuItemId)));
+        const menuItemIds = Array.from(new Set(items.map((i) => i.menuItemId)));
 
-      const menuItems = await tx.menuItem.findMany({
-        where: {
-          id: { in: menuItemIds },
-          restaurantId,
-          isAvailable: true,
-        },
-        select: {
-          id: true,
-          name: true,
-          price: true,
-        },
-      });
-
-      if (menuItems.length !== menuItemIds.length) {
-        throw new Error("MENU_ITEM_UNAVAILABLE");
-      }
-
-      const menuIndex = new Map(menuItems.map((m) => [m.id, m]));
-
-      // Next order number for this restaurant (serialized by unique constraint).
-      const maxOrder = await tx.order.aggregate({
-        where: { restaurantId },
-        _max: { orderNumber: true },
-      });
-      const nextOrderNumber = (maxOrder._max.orderNumber ?? 0) + 1;
-
-      const createdOrder = await tx.order.create({
-        data: {
-          restaurantId,
-          sessionId,
-          orderNumber: nextOrderNumber,
-          source: "QR_CODE",
-          status: "PENDING",
-          notes: notes ?? null,
-        },
-        select: {
-          id: true,
-          orderNumber: true,
-          status: true,
-          createdAt: true,
-        },
-      });
-
-      await tx.orderItem.createMany({
-        data: items.map((line) => {
-          const mi = menuIndex.get(line.menuItemId)!;
-          return {
+        const menuItems = await tx.menuItem.findMany({
+          where: {
+            id: { in: menuItemIds },
             restaurantId,
-            orderId: createdOrder.id,
-            menuItemId: mi.id,
-            name: mi.name,
-            quantity: line.quantity,
-            unitPrice: mi.price,
-            status: "PENDING" as const,
-            notes: line.notes ?? null,
-          };
-        }),
-      });
+            isAvailable: true,
+          },
+          select: {
+            id: true,
+            name: true,
+            price: true,
+          },
+        });
 
-      const createdItems = await tx.orderItem.findMany({
-        where: { orderId: createdOrder.id, restaurantId },
-        select: { id: true, name: true, quantity: true, unitPrice: true },
-      });
+        if (menuItems.length !== menuItemIds.length) {
+          throw new Error("MENU_ITEM_UNAVAILABLE");
+        }
 
-      // If the session was marked PAID and a new order has just come in, flip it back
-      // to PARTIALLY_PAID so the running outstanding is accurate. Payment history is
-      // preserved; only the status field reflects the new balance.
-      await tx.tableSession.updateMany({
-        where: { id: sessionId, restaurantId, paymentStatus: "PAID" },
-        data: { paymentStatus: "PARTIALLY_PAID", paidAt: null },
-      });
+        const menuIndex = new Map(menuItems.map((m) => [m.id, m]));
 
-      return { ...createdOrder, items: createdItems };
-    });
+        const createdOrder = await tx.order.create({
+          data: {
+            restaurantId,
+            sessionId,
+            orderNumber: nextOrderNumber,
+            source: "QR_CODE",
+            status: "PENDING",
+            notes: notes ?? null,
+          },
+          select: {
+            id: true,
+            orderNumber: true,
+            status: true,
+            createdAt: true,
+          },
+        });
+
+        await tx.orderItem.createMany({
+          data: items.map((line) => {
+            const mi = menuIndex.get(line.menuItemId)!;
+            return {
+              restaurantId,
+              orderId: createdOrder.id,
+              menuItemId: mi.id,
+              name: mi.name,
+              quantity: line.quantity,
+              unitPrice: mi.price,
+              status: "PENDING" as const,
+              notes: line.notes ?? null,
+            };
+          }),
+        });
+
+        const createdItems = await tx.orderItem.findMany({
+          where: { orderId: createdOrder.id, restaurantId },
+          select: { id: true, name: true, quantity: true, unitPrice: true },
+        });
+
+        // If the session was marked PAID and a new order has just come in, flip it back
+        // to PARTIALLY_PAID so the running outstanding is accurate. Payment history is
+        // preserved; only the status field reflects the new balance.
+        await tx.tableSession.updateMany({
+          where: { id: sessionId, restaurantId, paymentStatus: "PAID" },
+          data: { paymentStatus: "PARTIALLY_PAID", paidAt: null },
+        });
+
+        return { ...createdOrder, items: createdItems };
+      }),
+      restaurantId,
+    );
 
     // Emit receipt refresh + order fan-out.
     const receipt = await buildReceipt(sessionId, restaurantId);

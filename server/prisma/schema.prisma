@@ -114,12 +114,13 @@ model User {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  restaurant                Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  createdOrders             Order[]          @relation("OrderCreator")
-  assignedItems             OrderItem[]      @relation("ChefAssignment")
-  notifications             Notification[]
-  refreshTokens             RefreshToken[]
-  confirmedPayments         Payment[]        @relation("PaymentConfirmer")
+  restaurant                  Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  createdOrders               Order[]          @relation("OrderCreator")
+  acknowledgedOrders          Order[]          @relation("OrderAcknowledger")
+  assignedItems               OrderItem[]      @relation("ChefAssignment")
+  notifications               Notification[]
+  refreshTokens               RefreshToken[]
+  confirmedPayments           Payment[]        @relation("PaymentConfirmer")
   acknowledgedPaymentRequests PaymentRequest[] @relation("PaymentAcknowledger")
 
   @@unique([restaurantId, email])
@@ -235,21 +236,24 @@ model MenuItem {
 }
 
 model Order {
-  id           String      @id @default(cuid())
-  restaurantId String
-  sessionId    String
-  orderNumber  Int
-  source       OrderSource @default(QR_CODE)
-  status       OrderStatus @default(PENDING)
-  createdById  String?
-  notes        String?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id               String      @id @default(cuid())
+  restaurantId     String
+  sessionId        String
+  orderNumber      Int
+  source           OrderSource @default(QR_CODE)
+  status           OrderStatus @default(PENDING)
+  createdById      String?
+  notes            String?
+  acknowledgedById String?
+  acknowledgedAt   DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
-  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  session    TableSession @relation(fields: [sessionId, restaurantId], references: [id, restaurantId])
-  createdBy  User?        @relation("OrderCreator", fields: [createdById], references: [id])
-  items      OrderItem[]
+  restaurant     Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  session        TableSession @relation(fields: [sessionId, restaurantId], references: [id, restaurantId])
+  createdBy      User?        @relation("OrderCreator", fields: [createdById], references: [id])
+  acknowledgedBy User?        @relation("OrderAcknowledger", fields: [acknowledgedById], references: [id])
+  items          OrderItem[]
 
   @@unique([restaurantId, orderNumber])
   @@unique([id, restaurantId])

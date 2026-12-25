@@ -11,6 +11,7 @@ import CategoriesPage from "./pages/manager/CategoriesPage";
 import TablesPage from "./pages/manager/TablesPage";
 import StaffPage from "./pages/manager/StaffPage";
 import PaymentsPage from "./pages/waiter/PaymentsPage";
+import OrdersPage from "./pages/waiter/OrdersPage";
 import KitchenPage from "./pages/chef/KitchenPage";
 import CustomerPage from "./pages/customer/CustomerPage";
 
@@ -106,7 +107,8 @@ function App() {
           {/* Waiter */}
           <Route element={<ProtectedRoute allowedRoles={["WAITER", "MANAGER"]} />}>
             <Route path="/r/:slug/waiter" element={<WaiterLayout />}>
-              <Route index element={<PaymentsPage />} />
+              <Route index element={<OrdersPage />} />
+              <Route path="payments" element={<PaymentsPage />} />
             </Route>
           </Route>
 

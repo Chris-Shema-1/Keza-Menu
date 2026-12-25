@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useParams } from "react-router-dom";
-import { Store, Receipt, Bell, LogOut, Menu } from "lucide-react";
+import { Store, ClipboardList, Receipt, Bell, LogOut, Menu } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 
 export default function WaiterLayout() {
@@ -10,7 +10,8 @@ export default function WaiterLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const nav = [
-    { to: `${basePath}`, label: "Payments", icon: Receipt, end: true },
+    { to: `${basePath}`, label: "Orders", icon: ClipboardList, end: true },
+    { to: `${basePath}/payments`, label: "Payments", icon: Receipt, end: true },
   ];
 
   const initials = user?.name
