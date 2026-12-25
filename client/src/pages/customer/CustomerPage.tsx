@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   Plus,
@@ -23,6 +23,7 @@ import {
   type GuestOrderSummary,
 } from "../../services/guest.service";
 import type { MenuCategoryForGuest, Receipt } from "../../types/payment";
+import { createGuestSocket } from "../../services/socket";
 
 interface CartLine {
   menuItemId: string;
@@ -103,7 +104,6 @@ export default function CustomerPage() {
   const [requesting, setRequesting] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [flash, setFlash] = useState<string>("");
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const refreshAll = useCallback(
     async (token: string) => {
@@ -182,13 +182,32 @@ export default function CustomerPage() {
     };
   }, [slug, qrToken]);
 
+  // Live receipt + order updates via the guest's session room. The server
+  // emits receipt:updated, order:*, item:status, payment:* and session:closed
+  // to session:{sessionId}; any of these is a trigger to refetch from the API
+  // (DB stays authoritative). On (re)connect we also refetch so a brief
+  // Wi-Fi drop never leaves the customer staring at a stale bill.
   useEffect(() => {
     if (!guestToken) return;
-    pollRef.current = setInterval(() => {
-      void refreshAll(guestToken);
-    }, 8000);
+    const socket = createGuestSocket(guestToken);
+    const refetch = () => void refreshAll(guestToken);
+    let bounce: ReturnType<typeof setTimeout> | null = null;
+    const debounced = () => {
+      if (bounce) clearTimeout(bounce);
+      bounce = setTimeout(refetch, 250);
+    };
+    socket.on("connect", refetch);
+    socket.on("receipt:updated", debounced);
+    socket.on("order:created", debounced);
+    socket.on("order:cancelled", debounced);
+    socket.on("item:status", debounced);
+    socket.on("payment:requested", debounced);
+    socket.on("payment:confirmed", debounced);
+    socket.on("session:closed", debounced);
     return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
+      if (bounce) clearTimeout(bounce);
+      socket.removeAllListeners();
+      socket.disconnect();
     };
   }, [guestToken, refreshAll]);
 

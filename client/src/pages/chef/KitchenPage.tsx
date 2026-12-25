@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChefHat, Flame, Check, ClipboardList, Clock, AlertCircle } from "lucide-react";
 import axios from "axios";
 
@@ -9,6 +9,7 @@ import {
   markItemReady,
   type KitchenItem,
 } from "../../services/orders.service";
+import { useSocket, useSocketEvent, useDebouncedRefetch } from "../../contexts/SocketContext";
 
 type Tab = "all" | "mine";
 
@@ -38,7 +39,7 @@ export default function KitchenPage() {
   const [flash, setFlash] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("all");
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const { socket } = useSocket();
 
   const load = useCallback(async () => {
     try {
@@ -52,13 +53,35 @@ export default function KitchenPage() {
     }
   }, []);
 
+  // Debounced so a burst of item events from one new order triggers one
+  // refetch, not six.
+  const refetch = useDebouncedRefetch(load, 250);
+
+  // Initial load. We also refetch on every (re)connect so a chef who was
+  // offline during an order catches up the moment the socket comes back.
   useEffect(() => {
     void load();
-    pollRef.current = setInterval(() => void load(), 8000);
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
   }, [load]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onConnect = () => refetch();
+    socket.on("connect", onConnect);
+    return () => {
+      socket.off("connect", onConnect);
+    };
+  }, [socket, refetch]);
+
+  // Any kitchen-relevant event → refetch authoritative queue. Database is
+  // the source of truth; events are just signals.
+  useSocketEvent("kitchen:item:new", refetch);
+  useSocketEvent("item:accepted", refetch);
+  useSocketEvent("item:preparing", refetch);
+  useSocketEvent("item:ready", refetch);
+  useSocketEvent("item:delivered", refetch);
+  useSocketEvent("item:cancelled", refetch);
+  useSocketEvent("order:cancelled", refetch);
+  useSocketEvent("session:closed", refetch);
 
   const flashError = (text: string) => {
     setFlash({ kind: "error", text });

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { NavLink, Outlet, useParams } from "react-router-dom";
-import { Store, ClipboardList, Receipt, Bell, LogOut, Menu } from "lucide-react";
+import { Store, ClipboardList, Receipt, LogOut, Menu } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import NotificationBell from "../ui/NotificationBell";
 
 export default function WaiterLayout() {
   const { user, restaurant, logout } = useAuth();
@@ -89,9 +90,7 @@ export default function WaiterLayout() {
             <span>SERVICE FLOOR</span>
           </div>
           <div className="topbar-actions">
-            <button className="icon-button" aria-label="Notifications" disabled>
-              <Bell size={19} />
-            </button>
+            <NotificationBell roleLabel="Waiter" />
             <div className="topbar-user">
               <div className="avatar">{initials || "W"}</div>
               <div className="topbar-user-details">

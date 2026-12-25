@@ -26,6 +26,15 @@ interface TokenResponse {
 
 let refreshPromise: Promise<string> | null = null;
 
+/**
+ * Exported so the socket layer can reuse the same single-flight refresh. If
+ * it kicked off its own refresh we would double-rotate the refresh cookie,
+ * and whichever one lost the race would log the user out.
+ */
+export function refreshAccessTokenShared(): Promise<string> {
+  return refreshAccessToken();
+}
+
 const authEndpoints = [
   "/api/auth/login",
   "/api/auth/register",

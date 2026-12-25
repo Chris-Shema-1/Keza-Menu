@@ -8,6 +8,7 @@ import {
   restaurantRoleRoom,
   restaurantStaffRoom,
   sessionRoom,
+  userRoom,
 } from "./emitters.js";
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -125,6 +126,9 @@ export function installSocketAuth(io: IOServer) {
       // kitchen/waiter traffic distinctly later.
       socket.join(restaurantStaffRoom(auth.restaurantId));
       socket.join(restaurantRoleRoom(auth.restaurantId, auth.role));
+      // user room powers per-user notifications and lets us force-disconnect
+      // a single logged-out user without kicking a whole role room.
+      socket.join(userRoom(auth.userId));
     }
 
     socket.on("disconnect", () => {});

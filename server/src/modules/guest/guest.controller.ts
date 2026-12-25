@@ -4,9 +4,14 @@ import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../config/prisma.js";
 import { buildReceipt } from "../receipt/receipt.service.js";
 import { createGuestOrderSchema } from "./guest.validation.js";
-import { emitToSession, emitToRestaurantStaff } from "../../sockets/emitters.js";
+import {
+  emitToSession,
+  emitToRestaurantStaff,
+  emitToRestaurantRole,
+} from "../../sockets/emitters.js";
 import { recordAudit } from "../../utils/audit.js";
 import { allocateOrderNumberWithRetry } from "../orders/order.lifecycle.js";
+import { notifyRestaurantStaff } from "../notifications/notification.service.js";
 
 export async function getGuestSession(req: Request, res: Response) {
   const { sessionId, restaurantId } = req.guest!;
@@ -110,6 +115,7 @@ export async function createGuestOrder(req: Request, res: Response) {
             id: true,
             name: true,
             price: true,
+            type: true,
           },
         });
 
@@ -154,8 +160,21 @@ export async function createGuestOrder(req: Request, res: Response) {
 
         const createdItems = await tx.orderItem.findMany({
           where: { orderId: createdOrder.id, restaurantId },
-          select: { id: true, name: true, quantity: true, unitPrice: true },
+          select: {
+            id: true,
+            name: true,
+            quantity: true,
+            unitPrice: true,
+            menuItemId: true,
+          },
         });
+
+        // Carry the type forward from the lookup so the post-tx emit can
+        // decide whether to wake the kitchen room without a second query.
+        const itemsWithType = createdItems.map((ci) => ({
+          ...ci,
+          type: menuIndex.get(ci.menuItemId)?.type ?? "OTHER",
+        }));
 
         // If the session was marked PAID and a new order has just come in, flip it back
         // to PARTIALLY_PAID so the running outstanding is accurate. Payment history is
@@ -165,7 +184,7 @@ export async function createGuestOrder(req: Request, res: Response) {
           data: { paymentStatus: "PARTIALLY_PAID", paidAt: null },
         });
 
-        return { ...createdOrder, items: createdItems };
+        return { ...createdOrder, items: itemsWithType };
       }),
       restaurantId,
     );
@@ -179,6 +198,43 @@ export async function createGuestOrder(req: Request, res: Response) {
       orderNumber: order.orderNumber,
       sessionId,
     });
+
+    // Chef-only signal: kitchen queue is FOOD only, so only emit if any ordered
+    // item routes to the kitchen. Fire-and-forget — the chef page also refetches
+    // on connect/reconnect so a missed event does not drop a ticket.
+    const kitchenItemCount = order.items.filter((i) =>
+      (i as { type?: string }).type === "FOOD",
+    ).length;
+    if (kitchenItemCount > 0) {
+      emitToRestaurantRole(restaurantId, "CHEF", "kitchen:item:new", {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        sessionId,
+        itemCount: kitchenItemCount,
+      });
+    }
+
+    // Persist operational notifications so a waiter (or chef) who was offline
+    // when the order arrived still sees the unread badge on next login.
+    const tableName = (order as { tableName?: string }).tableName ?? "";
+    notifyRestaurantStaff(restaurantId, ["WAITER", "MANAGER"], {
+      type: "NEW_ORDER",
+      title: `New order #${order.orderNumber}`,
+      message: tableName
+        ? `${tableName} placed an order with ${order.items.length} item(s).`
+        : `A new order with ${order.items.length} item(s) has arrived.`,
+    }).catch((err) =>
+      console.warn("notifyRestaurantStaff (waiters) failed:", err),
+    );
+    if (kitchenItemCount > 0) {
+      notifyRestaurantStaff(restaurantId, ["CHEF"], {
+        type: "NEW_ORDER",
+        title: `New kitchen ticket #${order.orderNumber}`,
+        message: `${kitchenItemCount} food item(s) waiting to be accepted.`,
+      }).catch((err) =>
+        console.warn("notifyRestaurantStaff (chefs) failed:", err),
+      );
+    }
 
     return res.status(201).json({
       message: "Order submitted.",
@@ -394,23 +450,15 @@ export async function createPaymentRequest(req: Request, res: Response) {
     });
 
     if (result.created) {
-      // Notify all waiters of this restaurant.
-      const waiters = await prisma.user.findMany({
-        where: { restaurantId, role: "WAITER", isActive: true },
-        select: { id: true },
-      });
-
-      if (waiters.length > 0) {
-        await prisma.notification.createMany({
-          data: waiters.map((w) => ({
-            restaurantId,
-            userId: w.id,
-            type: "PAYMENT_REQUESTED",
-            title: `Payment requested for ${receipt.table.name}`,
-            message: `Outstanding ${receipt.outstanding} ${receipt.currency}`,
-          })),
-        });
-      }
+      // Persist + live-ping waiters and managers (chefs are out of scope for
+      // front-of-house payments).
+      notifyRestaurantStaff(restaurantId, ["WAITER", "MANAGER"], {
+        type: "PAYMENT_REQUESTED",
+        title: `Payment requested for ${receipt.table.name}`,
+        message: `Outstanding ${receipt.outstanding} ${receipt.currency}`,
+      }).catch((err) =>
+        console.warn("notifyRestaurantStaff (payment request) failed:", err),
+      );
 
       await recordAudit({
         restaurantId,

@@ -1,5 +1,6 @@
-import { Menu, Bell } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import NotificationBell from "../ui/NotificationBell";
 
 interface Props {
   onMenuClick: () => void;
@@ -30,9 +31,7 @@ export default function Topbar({ onMenuClick }: Props) {
       </div>
 
       <div className="topbar-actions">
-        <button className="icon-button" aria-label="Notifications" disabled>
-          <Bell size={19} />
-        </button>
+        <NotificationBell roleLabel="Manager" />
 
         <div className="topbar-user">
           <div className="avatar">{initials || "M"}</div>

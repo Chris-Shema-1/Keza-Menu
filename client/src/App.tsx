@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { SocketProvider } from "./contexts/SocketContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
 import LoginPage from "./pages/auth/LoginPage";
@@ -80,6 +81,7 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <SocketProvider>
         <Routes>
           {/* Public customer QR access */}
           <Route path="/r/:slug/t/:qrToken" element={<CustomerPage />} />
@@ -128,6 +130,7 @@ function App() {
           <Route path="/" element={<RootLanding />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </SocketProvider>
       </AuthProvider>
     </BrowserRouter>
   );

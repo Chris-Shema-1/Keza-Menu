@@ -47,3 +47,28 @@ export function emitToRestaurantStaff(
     console.warn("emitToRestaurantStaff failed:", error);
   }
 }
+
+export function userRoom(userId: string) {
+  return `user:${userId}`;
+}
+
+export function emitToRestaurantRole(
+  restaurantId: string,
+  role: "MANAGER" | "WAITER" | "CHEF",
+  event: string,
+  payload: unknown,
+) {
+  try {
+    requireIo().to(restaurantRoleRoom(restaurantId, role)).emit(event, payload);
+  } catch (error) {
+    console.warn("emitToRestaurantRole failed:", error);
+  }
+}
+
+export function emitToUser(userId: string, event: string, payload: unknown) {
+  try {
+    requireIo().to(userRoom(userId)).emit(event, payload);
+  } catch (error) {
+    console.warn("emitToUser failed:", error);
+  }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ClipboardList,
   CheckCircle2,
@@ -20,6 +20,7 @@ import {
   type WaiterOrder,
   type WaiterOrderItem,
 } from "../../services/orders.service";
+import { useSocket, useSocketEvent, useDebouncedRefetch } from "../../contexts/SocketContext";
 
 function extractError(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
@@ -76,7 +77,7 @@ export default function OrdersPage() {
   const [flash, setFlash] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const { socket } = useSocket();
 
   const load = useCallback(async () => {
     try {
@@ -90,13 +91,32 @@ export default function OrdersPage() {
     }
   }, []);
 
+  const refetch = useDebouncedRefetch(load, 250);
+
   useEffect(() => {
     void load();
-    pollRef.current = setInterval(() => void load(), 8000);
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
   }, [load]);
+
+  // Reconnect = authoritative refresh. Prevents missed orders during a
+  // network blip from leaving the waiter staring at a stale queue.
+  useEffect(() => {
+    if (!socket) return;
+    const onConnect = () => refetch();
+    socket.on("connect", onConnect);
+    return () => {
+      socket.off("connect", onConnect);
+    };
+  }, [socket, refetch]);
+
+  useSocketEvent("order:new", refetch);
+  useSocketEvent("order:acknowledged", refetch);
+  useSocketEvent("order:cancelled", refetch);
+  useSocketEvent("item:accepted", refetch);
+  useSocketEvent("item:preparing", refetch);
+  useSocketEvent("item:ready", refetch);
+  useSocketEvent("item:delivered", refetch);
+  useSocketEvent("item:cancelled", refetch);
+  useSocketEvent("session:closed", refetch);
 
   const flashError = (text: string) => {
     setFlash({ kind: "error", text });

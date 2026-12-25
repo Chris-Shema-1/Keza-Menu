@@ -13,6 +13,7 @@ import {
   getPaymentRequest,
   listPaymentRequests,
 } from "../../services/payment.service";
+import { useSocket, useSocketEvent, useDebouncedRefetch } from "../../contexts/SocketContext";
 
 const METHODS: Array<{ value: PaymentMethod; label: string }> = [
   { value: "CASH", label: "Cash" },
@@ -46,11 +47,24 @@ export default function PaymentsPage() {
     }
   }, []);
 
+  const refetch = useDebouncedRefetch(loadRequests, 250);
+  const { socket } = useSocket();
+
   useEffect(() => {
     void loadRequests();
-    const t = setInterval(() => void loadRequests(), 15000);
-    return () => clearInterval(t);
   }, [loadRequests]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onConnect = () => refetch();
+    socket.on("connect", onConnect);
+    return () => {
+      socket.off("connect", onConnect);
+    };
+  }, [socket, refetch]);
+
+  useSocketEvent("payment:new-request", refetch);
+  useSocketEvent("payment:request-updated", refetch);
 
   const openRequest = useCallback(async (id: string) => {
     setActiveId(id);

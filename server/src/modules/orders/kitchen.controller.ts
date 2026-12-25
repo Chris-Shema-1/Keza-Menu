@@ -17,6 +17,7 @@ import { prisma } from "../../config/prisma.js";
 import { recordAudit, getRequestIp } from "../../utils/audit.js";
 import { emitToRestaurantStaff, emitToSession } from "../../sockets/emitters.js";
 import { recomputeOrderStatus } from "./order.lifecycle.js";
+import { notifyRestaurantStaff } from "../notifications/notification.service.js";
 
 interface KitchenQueueItem {
   id: string;
@@ -307,6 +308,18 @@ async function transitionOwnedItem(
       itemId: outcome.item.id,
       status: spec.emitStatus,
     });
+
+    // When a kitchen item becomes READY, ping waiters. Only READY triggers
+    // this — PREPARING is not actionable for front-of-house.
+    if (spec.emitStatus === "READY") {
+      notifyRestaurantStaff(restaurantId, ["WAITER", "MANAGER"], {
+        type: "ITEM_READY",
+        title: `Food ready · order #${outcome.item.order.orderNumber}`,
+        message: `A kitchen item is ready for delivery.`,
+      }).catch((err) =>
+        console.warn("notifyRestaurantStaff (item ready) failed:", err),
+      );
+    }
 
     return res.json({
       item: {

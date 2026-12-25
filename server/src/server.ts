@@ -18,6 +18,7 @@ import menuItemRoutes from "./modules/menu-items/menuItem.routes.js";
 import tableRoutes from "./modules/tables/table.routes.js";
 import managerRoutes from "./modules/manager/manager.routes.js";
 import { kitchenRouter, serviceRouter, sessionRouter } from "./modules/orders/orders.routes.js";
+import notificationRoutes from "./modules/notifications/notification.routes.js";
 import { installSocketAuth } from "./sockets/auth.js";
 
 const app = express();
@@ -57,6 +58,7 @@ app.use("/api/manager", managerRoutes);
 app.use("/api/kitchen", kitchenRouter);
 app.use("/api/service", serviceRouter);
 app.use("/api/sessions", sessionRouter);
+app.use("/api/notifications", notificationRoutes);
 
 app.get("/", (_req, res) => {
   res.json({

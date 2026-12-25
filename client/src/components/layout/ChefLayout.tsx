@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import { ChefHat, LogOut } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import NotificationBell from "../ui/NotificationBell";
 
 export default function ChefLayout() {
   const { user, restaurant, logout } = useAuth();
@@ -15,6 +16,7 @@ export default function ChefLayout() {
           <span>{restaurant?.name ?? "SmartMenu"} · Kitchen</span>
         </div>
         <div className="topbar-actions">
+          <NotificationBell roleLabel="Chef" />
           <span className="topbar-user-details">
             <strong>{user?.name}</strong>
             <span>Chef</span>
