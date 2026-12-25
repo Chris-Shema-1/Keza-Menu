@@ -75,6 +75,46 @@ export async function submitGuestOrder(
   return res.data;
 }
 
+export interface GuestOrderSummary {
+  id: string;
+  orderNumber: number;
+  status:
+    | "PENDING"
+    | "IN_PROGRESS"
+    | "READY"
+    | "COMPLETED"
+    | "CANCELLED";
+  createdAt: string;
+  items: Array<{
+    id: string;
+    name: string;
+    quantity: number;
+    unitPrice: string;
+    status:
+      | "PENDING"
+      | "ACCEPTED"
+      | "PREPARING"
+      | "READY"
+      | "DELIVERED"
+      | "CANCELLED";
+  }>;
+}
+
+export async function fetchGuestOrders(token: string) {
+  const res = await guestClient(token).get<{ orders: GuestOrderSummary[] }>(
+    "/api/guest/orders",
+  );
+  return res.data.orders;
+}
+
+export async function cancelGuestOrder(token: string, orderId: string) {
+  const res = await guestClient(token).delete<{
+    message: string;
+    receipt: Receipt;
+  }>(`/api/guest/orders/${encodeURIComponent(orderId)}`);
+  return res.data;
+}
+
 export async function requestPayment(token: string) {
   const res = await guestClient(token).post<{
     request: {

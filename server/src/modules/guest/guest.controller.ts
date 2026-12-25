@@ -255,6 +255,97 @@ export async function getGuestOrders(req: Request, res: Response) {
 }
 
 /**
+ * Cancel an order the guest placed. Allowed only while every item on the order
+ * is still PENDING — once a chef accepts any item, the order is locked and the
+ * customer has to ask their waiter. Race-safe: the DB transaction only moves
+ * items that are still PENDING, and refuses the whole operation if any slipped
+ * past.
+ */
+export async function cancelGuestOrder(req: Request, res: Response) {
+  const { sessionId, restaurantId } = req.guest!;
+  const orderId = String(req.params.id);
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: { id: orderId, sessionId, restaurantId },
+        select: { id: true, status: true, orderNumber: true },
+      });
+      if (!order) return { kind: "NOT_FOUND" as const };
+      if (order.status === "CANCELLED") return { kind: "ALREADY_CANCELLED" as const };
+      if (order.status !== "PENDING") return { kind: "ORDER_IN_PROGRESS" as const };
+
+      const total = await tx.orderItem.count({
+        where: { orderId, restaurantId },
+      });
+      const updated = await tx.orderItem.updateMany({
+        where: { orderId, restaurantId, status: "PENDING" },
+        data: { status: "CANCELLED" },
+      });
+      if (updated.count !== total) {
+        throw new Error("ITEM_IN_PROGRESS");
+      }
+
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status: "CANCELLED" },
+      });
+
+      return { kind: "OK" as const, orderNumber: order.orderNumber };
+    });
+
+    if (result.kind === "NOT_FOUND") {
+      return res.status(404).json({ message: "Order not found." });
+    }
+    if (result.kind === "ALREADY_CANCELLED") {
+      return res.status(409).json({ message: "This order is already cancelled." });
+    }
+    if (result.kind === "ORDER_IN_PROGRESS") {
+      return res.status(409).json({
+        message:
+          "Your order is already being handled by the kitchen or has been served. Ask your waiter.",
+      });
+    }
+
+    await recordAudit({
+      restaurantId,
+      actorId: null,
+      action: "ORDER_CANCELLED_BY_GUEST",
+      entityType: "ORDER",
+      entityId: orderId,
+      details: { sessionId, orderNumber: result.orderNumber },
+      ipAddress: req.ip ?? null,
+    });
+
+    const receipt = await buildReceipt(sessionId, restaurantId);
+    emitToSession(sessionId, "receipt:updated", { receipt });
+    emitToSession(sessionId, "order:cancelled", {
+      orderId,
+      orderNumber: result.orderNumber,
+    });
+    emitToRestaurantStaff(restaurantId, "order:cancelled", {
+      orderId,
+      orderNumber: result.orderNumber,
+      sessionId,
+    });
+
+    return res.json({
+      message: `Order #${result.orderNumber} cancelled.`,
+      receipt,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "ITEM_IN_PROGRESS") {
+      return res.status(409).json({
+        message:
+          "The kitchen just started on this order — cancellation is no longer possible. Ask your waiter.",
+      });
+    }
+    console.error("Cancel guest order error:", error);
+    return res.status(500).json({ message: "Unable to cancel order." });
+  }
+}
+
+/**
  * Create a payment request. The customer never names an amount — backend
  * computes the outstanding balance and stores it on the request as a snapshot.
  * Duplicate-active-request prevention: if there's already an open request for

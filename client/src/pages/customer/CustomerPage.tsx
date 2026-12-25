@@ -7,31 +7,34 @@ import {
   CheckCircle2,
   ShoppingBag,
   BellRing,
+  StickyNote,
+  Clock,
+  X,
 } from "lucide-react";
 
 import {
   accessTable,
+  cancelGuestOrder,
   fetchGuestMenu,
+  fetchGuestOrders,
   fetchGuestReceipt,
   requestPayment,
   submitGuestOrder,
+  type GuestOrderSummary,
 } from "../../services/guest.service";
-import type {
-  MenuCategoryForGuest,
-  Receipt,
-} from "../../types/payment";
+import type { MenuCategoryForGuest, Receipt } from "../../types/payment";
 
 interface CartLine {
   menuItemId: string;
   name: string;
   price: string;
   quantity: number;
+  notes: string;
+  notesOpen: boolean;
 }
 
 const GUEST_TOKEN_KEY_PREFIX = "smartmenu.guest.";
 
-/** Tab-scoped storage so a shared tablet at a table doesn't leak sessions
- *  across different customers who re-open the URL. */
 function readStoredToken(slug: string, qrToken: string) {
   try {
     return sessionStorage.getItem(
@@ -51,6 +54,36 @@ function writeStoredToken(slug: string, qrToken: string, value: string | null) {
   }
 }
 
+const ITEM_STATUS_LABEL: Record<string, string> = {
+  PENDING: "Awaiting kitchen",
+  ACCEPTED: "Confirmed",
+  PREPARING: "Being prepared",
+  READY: "Ready to serve",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+
+function statusPillClass(status: string) {
+  const s = status.toLowerCase();
+  return `pill pill-${s}`;
+}
+
+function extractError(e: unknown, fallback: string) {
+  const r = e as { response?: { data?: { message?: string } } };
+  return r?.response?.data?.message ?? fallback;
+}
+
+function formatTime(iso: string) {
+  try {
+    return new Date(iso).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
 export default function CustomerPage() {
   const params = useParams<{ slug: string; qrToken: string }>();
   const slug = params.slug ?? "";
@@ -62,21 +95,26 @@ export default function CustomerPage() {
   const [restaurantLogo, setRestaurantLogo] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuCategoryForGuest[]>([]);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [orders, setOrders] = useState<GuestOrderSummary[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [initialError, setInitialError] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [requesting, setRequesting] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [flash, setFlash] = useState<string>("");
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const refreshReceipt = useCallback(
+  const refreshAll = useCallback(
     async (token: string) => {
       try {
-        const r = await fetchGuestReceipt(token);
+        const [r, os] = await Promise.all([
+          fetchGuestReceipt(token),
+          fetchGuestOrders(token),
+        ]);
         setReceipt(r);
+        setOrders(os);
       } catch {
-        // If the token is invalid (stale), reset and re-access.
         writeStoredToken(slug, qrToken, null);
       }
     },
@@ -103,14 +141,12 @@ export default function CustomerPage() {
             setRestaurantLogo(access.restaurant.logoUrl);
           }
         } else {
-          // Token exists but we don't have the table name — re-access to populate.
           try {
             const access = await accessTable(slug, qrToken);
             if (!cancelled) {
               setTableName(access.table.name);
               setRestaurantName(access.restaurant.name);
               setRestaurantLogo(access.restaurant.logoUrl);
-              // If backend handed us a fresh token because the old one expired, swap.
               token = access.guestToken;
               writeStoredToken(slug, qrToken, token);
             }
@@ -123,21 +159,18 @@ export default function CustomerPage() {
         if (cancelled) return;
         setGuestToken(token);
 
-        const [cats, r] = await Promise.all([
+        const [cats, r, os] = await Promise.all([
           fetchGuestMenu(token),
           fetchGuestReceipt(token),
+          fetchGuestOrders(token),
         ]);
         if (cancelled) return;
         setMenu(cats);
         setReceipt(r);
+        setOrders(os);
       } catch (e) {
         if (!cancelled) {
-          const msg =
-            (e as { response?: { data?: { message?: string } } })?.response?.data
-              ?.message ??
-            (e as Error).message ??
-            "Unable to open table.";
-          setInitialError(msg);
+          setInitialError(extractError(e, (e as Error).message ?? "Unable to open table."));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -152,12 +185,12 @@ export default function CustomerPage() {
   useEffect(() => {
     if (!guestToken) return;
     pollRef.current = setInterval(() => {
-      void refreshReceipt(guestToken);
+      void refreshAll(guestToken);
     }, 8000);
     return () => {
       if (pollRef.current) clearInterval(pollRef.current);
     };
-  }, [guestToken, refreshReceipt]);
+  }, [guestToken, refreshAll]);
 
   const addToCart = (
     menuItemId: string,
@@ -169,7 +202,10 @@ export default function CustomerPage() {
       const idx = existing.findIndex((line) => line.menuItemId === menuItemId);
       if (idx === -1) {
         if (delta <= 0) return existing;
-        return [...existing, { menuItemId, name, price, quantity: delta }];
+        return [
+          ...existing,
+          { menuItemId, name, price, quantity: delta, notes: "", notesOpen: false },
+        ];
       }
       const next = [...existing];
       const q = next[idx].quantity + delta;
@@ -177,6 +213,20 @@ export default function CustomerPage() {
       else next[idx] = { ...next[idx], quantity: q };
       return next;
     });
+  };
+
+  const updateCartNotes = (menuItemId: string, notes: string) => {
+    setCart((cs) =>
+      cs.map((l) => (l.menuItemId === menuItemId ? { ...l, notes } : l)),
+    );
+  };
+
+  const toggleCartNotes = (menuItemId: string) => {
+    setCart((cs) =>
+      cs.map((l) =>
+        l.menuItemId === menuItemId ? { ...l, notesOpen: !l.notesOpen } : l,
+      ),
+    );
   };
 
   const cartTotal = cart.reduce(
@@ -194,18 +244,39 @@ export default function CustomerPage() {
         cart.map((line) => ({
           menuItemId: line.menuItemId,
           quantity: line.quantity,
+          notes: line.notes.trim() ? line.notes.trim() : undefined,
         })),
       );
       setReceipt(res.receipt);
       setCart([]);
       setFlash(`Order #${res.order.orderNumber} submitted.`);
+      await refreshAll(guestToken);
     } catch (e) {
-      const msg =
-        (e as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message ?? "Unable to submit order.";
-      setFlash(msg);
+      setFlash(extractError(e, "Unable to submit order."));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const cancelOrder = async (order: GuestOrderSummary) => {
+    if (!guestToken) return;
+    if (
+      !window.confirm(
+        `Cancel order #${order.orderNumber}? You can only cancel before the kitchen starts preparing it.`,
+      )
+    )
+      return;
+    setCancellingId(order.id);
+    setFlash("");
+    try {
+      const res = await cancelGuestOrder(guestToken, order.id);
+      setReceipt(res.receipt);
+      setFlash(res.message);
+      await refreshAll(guestToken);
+    } catch (e) {
+      setFlash(extractError(e, "Unable to cancel this order."));
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -220,12 +291,9 @@ export default function CustomerPage() {
           ? `Payment requested. A waiter will come by. (${req.amountDue})`
           : `Payment is already being handled by a waiter.`,
       );
-      await refreshReceipt(guestToken);
+      await refreshAll(guestToken);
     } catch (e) {
-      const msg =
-        (e as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message ?? "Could not request payment.";
-      setFlash(msg);
+      setFlash(extractError(e, "Could not request payment."));
     } finally {
       setRequesting(false);
     }
@@ -249,6 +317,24 @@ export default function CustomerPage() {
       </div>
     );
   }
+
+  // Group receipt lines by order for the grouped receipt view
+  const receiptByOrder = (() => {
+    if (!receipt) return [];
+    const groups = new Map<
+      number,
+      { orderNumber: number; lines: typeof receipt.lines; subtotal: number }
+    >();
+    for (const l of receipt.lines) {
+      const g =
+        groups.get(l.orderNumber) ??
+        { orderNumber: l.orderNumber, lines: [], subtotal: 0 };
+      g.lines.push(l);
+      g.subtotal += Number(l.lineTotal);
+      groups.set(l.orderNumber, g);
+    }
+    return Array.from(groups.values()).sort((a, b) => a.orderNumber - b.orderNumber);
+  })();
 
   return (
     <div className="customer-shell">
@@ -332,14 +418,38 @@ export default function CustomerPage() {
           </div>
           <ul className="cart-lines">
             {cart.map((line) => (
-              <li key={line.menuItemId}>
-                <span>
-                  {line.quantity} × {line.name}
-                </span>
-                <span>
-                  {(Number(line.price) * line.quantity).toFixed(2)}{" "}
-                  {receipt?.currency ?? ""}
-                </span>
+              <li key={line.menuItemId} className="cart-line">
+                <div className="cart-line-head">
+                  <span>
+                    {line.quantity} × {line.name}
+                  </span>
+                  <span>
+                    {(Number(line.price) * line.quantity).toFixed(2)}{" "}
+                    {receipt?.currency ?? ""}
+                  </span>
+                </div>
+                <button
+                  className="cart-note-toggle"
+                  onClick={() => toggleCartNotes(line.menuItemId)}
+                  aria-expanded={line.notesOpen}
+                >
+                  <StickyNote size={13} />
+                  {line.notes
+                    ? `Note: ${line.notes.length > 32 ? line.notes.slice(0, 32) + "…" : line.notes}`
+                    : "Add a note (allergies, cooking preferences…)"}
+                </button>
+                {line.notesOpen && (
+                  <textarea
+                    className="cart-note-input"
+                    placeholder="e.g. no onion, well done"
+                    value={line.notes}
+                    onChange={(e) =>
+                      updateCartNotes(line.menuItemId, e.target.value)
+                    }
+                    maxLength={500}
+                    rows={2}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -350,6 +460,69 @@ export default function CustomerPage() {
           >
             {submitting ? "Submitting…" : "Submit order"}
           </button>
+        </section>
+      )}
+
+      {orders.length > 0 && (
+        <section className="customer-section">
+          <div className="section-head">
+            <h2>
+              <Clock size={18} /> Your orders
+            </h2>
+            <span className="muted small">Status updates live</span>
+          </div>
+
+          <ul className="order-list">
+            {orders.map((order) => {
+              const canCancel =
+                order.status === "PENDING" &&
+                order.items.every((i) => i.status === "PENDING");
+              return (
+                <li key={order.id} className="order-card">
+                  <div className="order-card-head">
+                    <div>
+                      <strong>Order #{order.orderNumber}</strong>
+                      <span className="muted small">
+                        {" "}
+                        · placed {formatTime(order.createdAt)}
+                      </span>
+                    </div>
+                    {canCancel ? (
+                      <button
+                        className="link-button danger"
+                        onClick={() => void cancelOrder(order)}
+                        disabled={cancellingId === order.id}
+                      >
+                        <X size={13} />
+                        {cancellingId === order.id ? "Cancelling…" : "Cancel"}
+                      </button>
+                    ) : order.status === "CANCELLED" ? (
+                      <span className="pill pill-cancelled">Cancelled</span>
+                    ) : null}
+                  </div>
+                  <ul className="order-items">
+                    {order.items.map((it) => (
+                      <li key={it.id} className="order-item-row">
+                        <span>
+                          {it.quantity} × {it.name}
+                        </span>
+                        <span className={statusPillClass(it.status)}>
+                          {ITEM_STATUS_LABEL[it.status] ?? it.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+
+          <p className="muted small status-key">
+            <strong>Awaiting kitchen</strong> — we've received your order.{" "}
+            <strong>Being prepared</strong> — the kitchen is on it.{" "}
+            <strong>Ready to serve</strong> — a waiter will bring it over
+            shortly.
+          </p>
         </section>
       )}
 
@@ -370,25 +543,36 @@ export default function CustomerPage() {
             </span>
           </div>
 
-          {receipt.lines.length === 0 ? (
+          {receiptByOrder.length === 0 ? (
             <p className="muted">
               Nothing ordered yet. Pick items above when you're ready.
             </p>
           ) : (
             <>
-              <ul className="receipt-lines">
-                {receipt.lines.map((line) => (
-                  <li key={line.orderItemId}>
-                    <span className="line-name">
-                      {line.quantity} × {line.name}
-                      <span className="muted small"> · #{line.orderNumber}</span>
-                    </span>
-                    <span className="line-total">
-                      {line.lineTotal} {receipt.currency}
-                    </span>
-                  </li>
+              <div className="receipt-orders">
+                {receiptByOrder.map((g) => (
+                  <div className="receipt-order" key={g.orderNumber}>
+                    <header>
+                      <strong>Order #{g.orderNumber}</strong>
+                      <span className="muted small">
+                        {g.subtotal.toFixed(2)} {receipt.currency}
+                      </span>
+                    </header>
+                    <ul className="receipt-lines">
+                      {g.lines.map((line) => (
+                        <li key={line.orderItemId}>
+                          <span className="line-name">
+                            {line.quantity} × {line.name}
+                          </span>
+                          <span className="line-total">
+                            {line.lineTotal} {receipt.currency}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
 
               <dl className="receipt-totals">
                 <div>

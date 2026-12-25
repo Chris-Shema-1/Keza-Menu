@@ -3,6 +3,7 @@ import { rateLimit } from "express-rate-limit";
 
 import { authenticateGuest } from "../../middleware/guest.middleware.js";
 import {
+  cancelGuestOrder,
   createGuestOrder,
   createPaymentRequest,
   getGuestMenu,
@@ -29,6 +30,7 @@ router.get("/menu", getGuestMenu);
 router.get("/receipt", getGuestReceipt);
 router.get("/orders", getGuestOrders);
 router.post("/orders", createGuestOrder);
+router.delete("/orders/:id", cancelGuestOrder);
 router.post("/payment-requests", createPaymentRequest);
 
 export default router;

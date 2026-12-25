@@ -1730,3 +1730,135 @@ h3 {
   .tables-layout { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: 1fr; }
 }
+
+/* =========================================
+   PHASE 4 — customer order status & notes
+========================================= */
+
+.cart-line {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.cart-line:last-child { border-bottom: 0; }
+.cart-line-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cart-note-toggle {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+.cart-note-toggle:hover { color: var(--color-primary); }
+.cart-note-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+.cart-note-input:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* Order list (customer "Your orders") */
+.order-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.order-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+.order-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.order-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.order-item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+
+.link-button {
+  background: transparent;
+  border: 0;
+  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--color-secondary);
+  border-radius: 6px;
+}
+.link-button:hover { background: var(--color-muted); }
+.link-button.danger { color: var(--color-danger); }
+.link-button[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+.status-key {
+  margin-top: 10px;
+  line-height: 1.6;
+}
+.status-key strong { color: var(--color-foreground); font-weight: 600; }
+
+/* Status pills — supplement to the existing pill-* set */
+.pill-accepted { background: #eff5f1; color: #2f5a46; }
+.pill-preparing { background: #fff2e0; color: #8a5a1b; }
+.pill-ready { background: #e5f2d6; color: #3d6a1b; }
+.pill-delivered { background: #e7efe9; color: #3d5b45; }
+
+/* Grouped receipt */
+.receipt-orders {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.receipt-order {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+.receipt-order > header {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: #faf9f3;
+}
+.receipt-order .receipt-lines {
+  padding: 4px 12px 10px;
+}
