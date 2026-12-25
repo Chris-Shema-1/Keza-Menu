@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Store, LogOut, Shield, Menu, X } from "lucide-react";
+import { LayoutGrid, Store, LogOut, Menu } from "lucide-react";
 
 import { useAdminAuth } from "../../contexts/AdminAuthContext";
 
@@ -15,61 +15,77 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="manager-shell">
-      <aside
-        className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}
-        aria-label="Platform admin navigation"
-      >
+    <div className="manager-shell admin-shell">
+      {sidebarOpen && (
         <button
           type="button"
-          className="sidebar-close"
+          className="sidebar-backdrop"
+          aria-label="Close navigation"
           onClick={() => setSidebarOpen(false)}
-          aria-label="Close sidebar"
-        >
-          <X size={18} />
-        </button>
+        />
+      )}
 
-        <div className="sidebar-brand">
-          <div className="brand-mark"><Shield size={16} /></div>
-          <span>Keza-Menu Platform</span>
+      <aside
+        className={`manager-sidebar ${sidebarOpen ? "sidebar-open" : ""}`}
+        aria-label="Platform navigation"
+      >
+        <div className="brand">
+          <span>Keza-Menu platform</span>
         </div>
 
-        <nav className="sidebar-nav">
-          <NavLink to="/admin" end className="sidebar-link" onClick={() => setSidebarOpen(false)}>
-            <LayoutDashboard size={16} /> Overview
+        <nav className="sidebar-navigation">
+          <NavLink
+            to="/admin"
+            end
+            className={({ isActive }) =>
+              `sidebar-link ${isActive ? "active" : ""}`
+            }
+            onClick={() => setSidebarOpen(false)}
+          >
+            <LayoutGrid size={16} strokeWidth={1.6} />
+            <span>Overview</span>
           </NavLink>
-          <NavLink to="/admin/restaurants" className="sidebar-link" onClick={() => setSidebarOpen(false)}>
-            <Store size={16} /> Restaurants
+          <NavLink
+            to="/admin/restaurants"
+            className={({ isActive }) =>
+              `sidebar-link ${isActive ? "active" : ""}`
+            }
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Store size={16} strokeWidth={1.6} />
+            <span>Restaurants</span>
           </NavLink>
         </nav>
 
-        <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <span className="sidebar-user-name">{admin?.name}</span>
-            <span className="sidebar-user-role">Platform Admin</span>
-          </div>
-          <button type="button" className="sidebar-link sidebar-logout" onClick={handleLogout}>
-            <LogOut size={16} /> Log out
+        <div className="sidebar-bottom">
+          <button
+            type="button"
+            className="sidebar-link logout-link"
+            onClick={handleLogout}
+          >
+            <LogOut size={16} strokeWidth={1.6} />
+            <span>Sign out</span>
           </button>
+          <div className="admin-identity">
+            <span className="admin-identity-email">
+              {admin?.email}
+            </span>
+          </div>
         </div>
       </aside>
 
       <div className="manager-main">
-        <header className="topbar">
+        <header className="manager-topbar">
           <button
             type="button"
-            className="topbar-menu"
+            className="icon-button mobile-menu-button"
             onClick={() => setSidebarOpen(true)}
-            aria-label="Open menu"
+            aria-label="Open navigation"
           >
-            <Menu size={18} />
+            <Menu size={20} />
           </button>
-          <div className="topbar-title">Platform</div>
-          <div className="topbar-actions">
-            <span className="topbar-pill">
-              <Shield size={13} /> {admin?.email}
-            </span>
-          </div>
+          <div />
+          <div />
         </header>
 
         <main className="manager-content">

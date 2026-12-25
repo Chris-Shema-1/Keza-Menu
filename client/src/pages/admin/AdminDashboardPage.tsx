@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Store } from "lucide-react";
+import { ArrowUpRight, Plus } from "lucide-react";
 
 import { adminApi } from "../../services/adminApi";
 
@@ -17,6 +17,15 @@ interface Stats {
   total: number;
   active: number;
   inactive: number;
+}
+
+function formatDate(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export default function AdminDashboardPage() {
@@ -36,7 +45,7 @@ export default function AdminDashboardPage() {
         setRows(res.data.restaurants);
         setStats(res.data.stats);
       } catch {
-        if (alive) setError("Unable to load dashboard.");
+        if (alive) setError("Unable to load the overview");
       } finally {
         if (alive) setLoading(false);
       }
@@ -46,74 +55,82 @@ export default function AdminDashboardPage() {
     };
   }, []);
 
-  const recent = rows.slice(0, 5);
-
-  if (loading) return <div className="screen-loader">Loading…</div>;
+  if (loading) return <div className="screen-loader">Loading</div>;
   if (error) return <div className="form-alert">{error}</div>;
 
+  const recent = rows.slice(0, 5);
+
   return (
-    <div className="dashboard-page">
-      <header className="page-header">
+    <div className="admin-page">
+      <header className="admin-page-header">
         <div>
-          <span className="eyebrow">PLATFORM</span>
           <h1>Overview</h1>
+          <p>Every restaurant on Keza-Menu, and whether its managers can sign in today</p>
         </div>
         <Link to="/admin/restaurants/new" className="btn btn-primary">
-          <Store size={16} /> New restaurant
+          <Plus size={14} /> Add restaurant
         </Link>
       </header>
 
-      <section className="stat-grid">
-        <div className="stat-card">
-          <span className="stat-label">Total restaurants</span>
-          <span className="stat-value">{stats?.total ?? 0}</span>
+      <section className="admin-totals" aria-label="Totals">
+        <div className="admin-total">
+          <span className="admin-total-label">Restaurants</span>
+          <span className="admin-total-figure">{stats?.total ?? 0}</span>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Active</span>
-          <span className="stat-value">{stats?.active ?? 0}</span>
+        <div className="admin-total">
+          <span className="admin-total-label">Active</span>
+          <span className="admin-total-figure">{stats?.active ?? 0}</span>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Inactive</span>
-          <span className="stat-value">{stats?.inactive ?? 0}</span>
+        <div className="admin-total">
+          <span className="admin-total-label">Offline</span>
+          <span className="admin-total-figure">{stats?.inactive ?? 0}</span>
         </div>
       </section>
 
-      <section className="panel">
-        <header className="panel-header">
-          <h2>Recently created</h2>
-          <Link to="/admin/restaurants" className="panel-link">
-            View all <ArrowUpRight size={14} />
+      <section>
+        <header className="admin-panel-header">
+          <h2>Recently added</h2>
+          <Link to="/admin/restaurants" className="admin-panel-link">
+            All restaurants <ArrowUpRight size={13} />
           </Link>
         </header>
+
         {recent.length === 0 ? (
-          <p className="panel-empty">No restaurants yet. Create one to get started.</p>
+          <p className="admin-panel-empty">No restaurants yet</p>
         ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Slug</th>
-                <th>Manager</th>
-                <th>Status</th>
-                <th>Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recent.map((r) => (
-                <tr key={r.id}>
-                  <td>{r.name}</td>
-                  <td><code>{r.slug}</code></td>
-                  <td>{r.manager?.email ?? "—"}</td>
-                  <td>
-                    <span className={`status-pill ${r.isActive ? "status-ok" : "status-off"}`}>
-                      {r.isActive ? "Active" : "Inactive"}
-                    </span>
-                  </td>
-                  <td>{new Date(r.createdAt).toLocaleDateString()}</td>
+          <div className="admin-roster-wrap">
+            <table className="admin-roster">
+              <thead>
+                <tr>
+                  <th>Restaurant</th>
+                  <th>URL</th>
+                  <th>Manager</th>
+                  <th>Status</th>
+                  <th className="col-right">Added</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {recent.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.name}</td>
+                    <td>
+                      <span className="slug-token">
+                        <span className="slug-prefix">/r/</span>
+                        <span className="slug-body">{r.slug}</span>
+                      </span>
+                    </td>
+                    <td>{r.manager?.email ?? "—"}</td>
+                    <td>
+                      <span className={`status-mark ${r.isActive ? "" : "is-off"}`}>
+                        {r.isActive ? "Active" : "Offline"}
+                      </span>
+                    </td>
+                    <td className="col-right col-num">{formatDate(r.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>
