@@ -14,7 +14,7 @@ type TokenPayload = JwtPayload & {
   restaurantId: string;
 };
 
-type UserRole = "MANAGER" | "WAITER" | "CHEF";
+type UserRole = "MANAGER" | "WAITER" | "CHEF" | "SUPER_ADMIN";
 
 export async function authenticate(
   req: Request,

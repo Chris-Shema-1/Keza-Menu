@@ -19,6 +19,8 @@ import tableRoutes from "./modules/tables/table.routes.js";
 import managerRoutes from "./modules/manager/manager.routes.js";
 import { kitchenRouter, serviceRouter, sessionRouter } from "./modules/orders/orders.routes.js";
 import notificationRoutes from "./modules/notifications/notification.routes.js";
+import adminRoutes from "./modules/admin/admin.routes.js";
+import { ensurePlatformAdmin } from "./modules/admin/admin.seed.js";
 import { installSocketAuth } from "./sockets/auth.js";
 
 const app = express();
@@ -59,6 +61,7 @@ app.use("/api/kitchen", kitchenRouter);
 app.use("/api/service", serviceRouter);
 app.use("/api/sessions", sessionRouter);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.get("/", (_req, res) => {
   res.json({
@@ -95,6 +98,16 @@ app.get("/api/health/db", async (_req, res) => {
 
 installSocketAuth(io);
 
-httpServer.listen(PORT, () => {
+httpServer.listen(PORT, async () => {
   console.log(`SmartMenu API running on port ${PORT}`);
+  try {
+    const { created } = await ensurePlatformAdmin();
+    if (created) {
+      console.log(
+        `Platform admin bootstrapped. Default login: admin@keza-menu.com (change via PLATFORM_ADMIN_PASSWORD env).`,
+      );
+    }
+  } catch (err) {
+    console.error("Platform admin bootstrap failed:", err);
+  }
 });

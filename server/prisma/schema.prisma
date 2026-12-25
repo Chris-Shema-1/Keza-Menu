@@ -11,6 +11,7 @@ enum UserRole {
   MANAGER
   WAITER
   CHEF
+  SUPER_ADMIN
 }
 
 enum TableSessionStatus {
@@ -86,6 +87,7 @@ model Restaurant {
   address     String?
   logoUrl     String?
   currency    String   @default("RWF")
+  isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

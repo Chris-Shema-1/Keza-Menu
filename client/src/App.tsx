@@ -2,7 +2,9 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-
 
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { SocketProvider } from "./contexts/SocketContext";
+import { AdminAuthProvider } from "./contexts/AdminAuthContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
+import AdminProtectedRoute from "./routes/AdminProtectedRoute";
 
 import LoginPage from "./pages/auth/LoginPage";
 import DashboardPage from "./pages/manager/DashboardPage";
@@ -15,10 +17,15 @@ import PaymentsPage from "./pages/waiter/PaymentsPage";
 import OrdersPage from "./pages/waiter/OrdersPage";
 import KitchenPage from "./pages/chef/KitchenPage";
 import CustomerPage from "./pages/customer/CustomerPage";
+import AdminLoginPage from "./pages/admin/AdminLoginPage";
+import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
+import AdminRestaurantsPage from "./pages/admin/AdminRestaurantsPage";
+import NewRestaurantPage from "./pages/admin/NewRestaurantPage";
 
 import ManagerLayout from "./components/layout/ManagerLayout";
 import WaiterLayout from "./components/layout/WaiterLayout";
 import ChefLayout from "./components/layout/ChefLayout";
+import AdminLayout from "./components/layout/AdminLayout";
 
 function UnauthorizedPage() {
   const { restaurant } = useAuth();
@@ -80,9 +87,20 @@ function SlugRedirect({ to }: { to: "login" | "manager" | "waiter" | "chef" }) {
 function App() {
   return (
     <BrowserRouter>
+      <AdminAuthProvider>
       <AuthProvider>
         <SocketProvider>
         <Routes>
+          {/* Platform admin */}
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route element={<AdminProtectedRoute />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<AdminDashboardPage />} />
+              <Route path="restaurants" element={<AdminRestaurantsPage />} />
+              <Route path="restaurants/new" element={<NewRestaurantPage />} />
+            </Route>
+          </Route>
+
           {/* Public customer QR access */}
           <Route path="/r/:slug/t/:qrToken" element={<CustomerPage />} />
 
@@ -132,6 +150,7 @@ function App() {
         </Routes>
         </SocketProvider>
       </AuthProvider>
+      </AdminAuthProvider>
     </BrowserRouter>
   );
 }

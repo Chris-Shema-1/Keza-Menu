@@ -154,12 +154,16 @@ export async function login(req: Request, res: Response) {
       },
       include: {
         restaurant: {
-          select: { id: true, name: true, slug: true, currency: true },
+          select: { id: true, name: true, slug: true, currency: true, isActive: true },
         },
       },
     });
 
     if (!user) return unauthorized();
+    // A platform admin never logs in through the restaurant-scoped flow.
+    if (user.role === "SUPER_ADMIN") return unauthorized();
+    // Deactivated restaurant → no login (manager, waiter or chef).
+    if (!user.restaurant.isActive) return unauthorized();
 
     const now = new Date();
 

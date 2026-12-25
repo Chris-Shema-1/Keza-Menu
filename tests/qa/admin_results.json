@@ -1,0 +1,146 @@
+{
+  "generatedAt": "2026-12-25T14:37:41.070Z",
+  "total": 23,
+  "passed": 23,
+  "failed": 0,
+  "results": [
+    {
+      "id": "AD-01",
+      "name": "Default admin login",
+      "passed": true,
+      "detail": "status=200"
+    },
+    {
+      "id": "AD-02",
+      "name": "Wrong admin password rejected 401",
+      "passed": true,
+      "detail": "status=401"
+    },
+    {
+      "id": "AD-03",
+      "name": "Unknown admin email rejected 401",
+      "passed": true,
+      "detail": "status=401"
+    },
+    {
+      "id": "AD-04",
+      "name": "GET /admin/me returns admin profile",
+      "passed": true,
+      "detail": "status=200"
+    },
+    {
+      "id": "AD-05",
+      "name": "GET /admin/me without token rejected",
+      "passed": true,
+      "detail": "status=401"
+    },
+    {
+      "id": "AD-06",
+      "name": "Manager token on /admin/restaurants returns 403",
+      "passed": true,
+      "detail": "status=403"
+    },
+    {
+      "id": "AD-07",
+      "name": "Admin creates restaurant + initial manager",
+      "passed": true,
+      "detail": "slug=admin-made-qamy33haqixo65"
+    },
+    {
+      "id": "AD-08",
+      "name": "Duplicate slug returns 409",
+      "passed": true,
+      "detail": "status=409"
+    },
+    {
+      "id": "AD-09",
+      "name": "Reserved _platform slug rejected 400",
+      "passed": true,
+      "detail": "status=400"
+    },
+    {
+      "id": "AD-10",
+      "name": "Weak manager password rejected 400",
+      "passed": true,
+      "detail": "status=400"
+    },
+    {
+      "id": "AD-11",
+      "name": "List restaurants excludes _platform sentinel",
+      "passed": true,
+      "detail": "total=28 active=28"
+    },
+    {
+      "id": "AD-12",
+      "name": "Public endpoint hides sentinel",
+      "passed": true,
+      "detail": "status=404"
+    },
+    {
+      "id": "AD-13",
+      "name": "Admin-created manager can log into their restaurant",
+      "passed": true,
+      "detail": "status=200"
+    },
+    {
+      "id": "AD-14",
+      "name": "Deactivate restaurant succeeds",
+      "passed": true,
+      "detail": "status=200"
+    },
+    {
+      "id": "AD-15",
+      "name": "Deactivated restaurant blocks manager login",
+      "passed": true,
+      "detail": "status=401"
+    },
+    {
+      "id": "AD-16",
+      "name": "Deactivated restaurant hidden from public endpoint",
+      "passed": true,
+      "detail": "status=404"
+    },
+    {
+      "id": "AD-17",
+      "name": "Reactivating restores manager login",
+      "passed": true,
+      "detail": "patch=200 login=200"
+    },
+    {
+      "id": "AD-18",
+      "name": "Admin edits basic restaurant info",
+      "passed": true,
+      "detail": "status=200"
+    },
+    {
+      "id": "AD-19",
+      "name": "Empty admin edit rejected 400",
+      "passed": true,
+      "detail": "status=400"
+    },
+    {
+      "id": "AD-20",
+      "name": "SUPER_ADMIN cannot sneak through /api/auth/login",
+      "passed": true,
+      "detail": "status=401"
+    },
+    {
+      "id": "AD-21",
+      "name": "Admin refresh works and rotates",
+      "passed": true,
+      "detail": "status=200"
+    },
+    {
+      "id": "AD-22",
+      "name": "Admin list stays clean of sentinel after seed re-run",
+      "passed": true,
+      "detail": "hidden"
+    },
+    {
+      "id": "AD-23",
+      "name": "Admin logout 200",
+      "passed": true,
+      "detail": "status=200"
+    }
+  ]
+}

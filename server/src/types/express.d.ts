@@ -6,7 +6,7 @@ declare global {
       auth?: {
         userId: string;
         restaurantId: string;
-        role: "MANAGER" | "WAITER" | "CHEF";
+        role: "MANAGER" | "WAITER" | "CHEF" | "SUPER_ADMIN";
       };
     }
   }

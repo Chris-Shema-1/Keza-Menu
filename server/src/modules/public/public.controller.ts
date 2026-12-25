@@ -26,14 +26,16 @@ export async function getPublicRestaurant(req: Request, res: Response) {
         logoUrl: true,
         currency: true,
         address: true,
+        isActive: true,
       },
     });
 
-    if (!restaurant) {
+    if (!restaurant || !restaurant.isActive) {
       return res.status(404).json({ message: "Restaurant not found." });
     }
 
-    return res.json({ restaurant });
+    const { isActive: _isActive, ...dto } = restaurant;
+    return res.json({ restaurant: dto });
   } catch (error) {
     console.error("Public restaurant lookup error:", error);
     return res.status(500).json({ message: "Unable to load restaurant." });
@@ -56,12 +58,17 @@ export async function accessTableByQr(req: Request, res: Response) {
   try {
     const restaurant = await prisma.restaurant.findUnique({
       where: { slug },
-      select: { id: true, name: true, slug: true, logoUrl: true, currency: true },
+      select: { id: true, name: true, slug: true, logoUrl: true, currency: true, isActive: true },
     });
 
-    if (!restaurant) {
+    if (!restaurant || !restaurant.isActive) {
       return res.status(404).json({ message: "Table not found." });
     }
+    // Drop isActive from the response so it leaks no platform-admin state.
+    const restaurantDto = {
+      id: restaurant.id, name: restaurant.name, slug: restaurant.slug,
+      logoUrl: restaurant.logoUrl, currency: restaurant.currency,
+    };
 
     const table = await prisma.diningTable.findUnique({
       where: { qrToken },
@@ -132,7 +139,7 @@ export async function accessTableByQr(req: Request, res: Response) {
         id: table.id,
         name: table.name,
       },
-      restaurant,
+      restaurant: restaurantDto,
     });
   } catch (error) {
     console.error("QR access error:", error);
