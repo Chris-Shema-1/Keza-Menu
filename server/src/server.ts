@@ -31,9 +31,21 @@ const httpServer = createServer(app);
 const PORT = Number(process.env.PORT) || 5000;
 const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
 
+// Behind Railway / Fly / any TLS-terminating proxy. Needed for Secure cookies to be sent
+// and for req.ip to reflect the real client address.
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
+// Allow a comma-separated allowlist in CLIENT_URL so preview domains can talk to the API.
+const allowedOrigins = CLIENT_URL.split(",").map((s) => s.trim()).filter(Boolean);
 app.use(
   cors({
-    origin: CLIENT_URL,
+    origin(origin, cb) {
+      if (!origin) return cb(null, true); // server-to-server, curl, webhooks
+      if (allowedOrigins.includes(origin)) return cb(null, true);
+      return cb(new Error(`Origin ${origin} not allowed by CORS`));
+    },
     credentials: true,
   })
 );
@@ -50,7 +62,7 @@ app.use(cookieParser());
 
 const io = new Server(httpServer, {
   cors: {
-    origin: CLIENT_URL,
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
     methods: ["GET", "POST"],
     credentials: true,
   },
