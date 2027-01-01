@@ -24,8 +24,14 @@ RUN npm ci --workspace=server
 # Bring in the server source and build.
 # `npm run build --workspace=server` is `prisma generate && tsc`, which writes
 # the generated client to server/src/generated/prisma and JS to server/dist.
+#
+# Prisma 7's config loader eagerly resolves env("DATABASE_URL"), even during
+# `generate` which doesn't connect to the DB. Provide a throwaway value only
+# for this RUN (no ENV, so it doesn't leak into the running container);
+# Railway injects the real DATABASE_URL at runtime.
 COPY server ./server
-RUN npm run build --workspace=server
+RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" \
+    npm run build --workspace=server
 
 ENV NODE_ENV=production
 ENV PORT=5000
