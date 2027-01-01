@@ -13,6 +13,7 @@ import MenuPage from "./pages/manager/MenuPage";
 import CategoriesPage from "./pages/manager/CategoriesPage";
 import TablesPage from "./pages/manager/TablesPage";
 import StaffPage from "./pages/manager/StaffPage";
+import BillingPage from "./pages/manager/BillingPage";
 import PaymentsPage from "./pages/waiter/PaymentsPage";
 import OrdersPage from "./pages/waiter/OrdersPage";
 import KitchenPage from "./pages/chef/KitchenPage";
@@ -120,6 +121,7 @@ function App() {
               <Route path="categories" element={<CategoriesPage />} />
               <Route path="tables" element={<TablesPage />} />
               <Route path="staff" element={<StaffPage />} />
+              <Route path="billing" element={<BillingPage />} />
               <Route path="settings" element={<ComingSoonPage title="Settings" />} />
             </Route>
           </Route>

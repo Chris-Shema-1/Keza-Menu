@@ -283,6 +283,8 @@ export async function createRestaurant(req: Request, res: Response) {
 
   try {
     const passwordHash = await bcrypt.hash(d.managerPassword, 12);
+    const trialDays = Number(process.env.BILLING_TRIAL_DAYS ?? 14);
+    const trialEndsAt = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000);
     const result = await prisma.$transaction(async (tx) => {
       const restaurant = await tx.restaurant.create({
         data: {
@@ -293,6 +295,8 @@ export async function createRestaurant(req: Request, res: Response) {
           address: d.address ?? null,
           description: d.description ?? null,
           isActive: true,
+          subscriptionStatus: "TRIALING",
+          trialEndsAt,
         },
       });
       const manager = await tx.user.create({

@@ -77,6 +77,13 @@ enum PaymentStatus {
   PAID
 }
 
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
 model Restaurant {
   id          String   @id @default(cuid())
   name        String
@@ -91,16 +98,38 @@ model Restaurant {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users           User[]
-  tables          DiningTable[]
-  sessions        TableSession[]
-  categories      MenuCategory[]
-  menuItems       MenuItem[]
-  orders          Order[]
-  orderItems      OrderItem[]
-  notifications   Notification[]
-  paymentRequests PaymentRequest[]
-  payments        Payment[]
+  subscriptionStatus           SubscriptionStatus @default(TRIALING)
+  subscriptionProvider         String?
+  subscriptionId               String?            @unique
+  subscriptionCustomerId       String?
+  subscriptionCurrentPeriodEnd DateTime?
+  trialEndsAt                  DateTime?
+
+  users              User[]
+  tables             DiningTable[]
+  sessions           TableSession[]
+  categories         MenuCategory[]
+  menuItems          MenuItem[]
+  orders             Order[]
+  orderItems         OrderItem[]
+  notifications      Notification[]
+  paymentRequests    PaymentRequest[]
+  payments           Payment[]
+  subscriptionEvents SubscriptionEvent[]
+}
+
+model SubscriptionEvent {
+  id              String   @id @default(cuid())
+  restaurantId    String
+  provider        String
+  providerEventId String   @unique
+  type            String
+  payload         Json
+  receivedAt      DateTime @default(now())
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, receivedAt])
 }
 
 model User {

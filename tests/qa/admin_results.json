@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T14:37:41.070Z",
+  "generatedAt": "2027-01-01T10:07:26.647Z",
   "total": 23,
   "passed": 23,
   "failed": 0,
@@ -44,7 +44,7 @@
       "id": "AD-07",
       "name": "Admin creates restaurant + initial manager",
       "passed": true,
-      "detail": "slug=admin-made-qamy33haqixo65"
+      "detail": "slug=admin-made-qamyctwsjhw7ei"
     },
     {
       "id": "AD-08",
@@ -68,7 +68,7 @@
       "id": "AD-11",
       "name": "List restaurants excludes _platform sentinel",
       "passed": true,
-      "detail": "total=28 active=28"
+      "detail": "total=43 active=43"
     },
     {
       "id": "AD-12",

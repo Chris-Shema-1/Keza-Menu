@@ -20,6 +20,8 @@ import managerRoutes from "./modules/manager/manager.routes.js";
 import { kitchenRouter, serviceRouter, sessionRouter } from "./modules/orders/orders.routes.js";
 import notificationRoutes from "./modules/notifications/notification.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
+import billingRoutes from "./modules/billing/billing.routes.js";
+import { handleDodoWebhook } from "./modules/billing/billing.webhook.js";
 import { ensurePlatformAdmin } from "./modules/admin/admin.seed.js";
 import { installSocketAuth } from "./sockets/auth.js";
 
@@ -34,6 +36,13 @@ app.use(
     origin: CLIENT_URL,
     credentials: true,
   })
+);
+
+// The Dodo webhook needs the exact bytes we can HMAC — mount it BEFORE express.json().
+app.post(
+  "/api/billing/webhook",
+  express.raw({ type: "application/json", limit: "1mb" }),
+  handleDodoWebhook
 );
 
 app.use(express.json());
@@ -62,6 +71,7 @@ app.use("/api/service", serviceRouter);
 app.use("/api/sessions", sessionRouter);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/billing", billingRoutes);
 
 app.get("/", (_req, res) => {
   res.json({

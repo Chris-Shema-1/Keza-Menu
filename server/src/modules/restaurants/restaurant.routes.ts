@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import { authenticate, authorize } from "../../middleware/auth.middleware.js";
+import { requireActiveSubscription } from "../../middleware/subscription.middleware.js";
 import {
   getMyRestaurant,
   updateMyRestaurant,
@@ -14,6 +15,7 @@ router.patch(
   "/me",
   authenticate,
   authorize("MANAGER"),
+  requireActiveSubscription,
   updateMyRestaurant
 );
 

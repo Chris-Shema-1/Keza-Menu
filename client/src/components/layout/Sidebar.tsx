@@ -8,6 +8,7 @@ import {
   Users,
   Settings,
   LogOut,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 
@@ -27,6 +28,7 @@ export default function Sidebar({ open, onClose, basePath }: Props) {
     { label: "Tables & QR", path: `${basePath}/tables`, icon: Table2 },
     { label: "Staff", path: `${basePath}/staff`, icon: Users },
     { label: "Restaurant profile", path: `${basePath}/profile`, icon: Store },
+    { label: "Billing", path: `${basePath}/billing`, icon: Wallet },
   ];
 
   return (

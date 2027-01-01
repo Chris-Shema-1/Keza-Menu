@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import { authenticate, authorize } from "../../middleware/auth.middleware.js";
+import { requireActiveSubscriptionForWrites } from "../../middleware/subscription.middleware.js";
 import {
   createTable,
   deleteTable,
@@ -12,7 +13,7 @@ import {
 
 const router = Router();
 
-router.use(authenticate, authorize("MANAGER"));
+router.use(authenticate, authorize("MANAGER"), requireActiveSubscriptionForWrites);
 
 router.get("/", listTables);
 router.post("/", createTable);

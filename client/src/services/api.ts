@@ -101,6 +101,23 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as RetryConfig | undefined;
 
+    // 402 Payment Required → the manager's subscription has lapsed. Jump to the billing
+    // page, but never from the billing page itself (where a genuine 402 is expected) and
+    // never from the guest/public surfaces (no manager session to redirect).
+    if (
+      error.response?.status === 402 &&
+      typeof window !== "undefined" &&
+      !originalRequest?.url?.includes("/api/billing/")
+    ) {
+      const match = window.location.pathname.match(/^\/r\/([^/]+)\/manager/);
+      if (match) {
+        const target = `/r/${match[1]}/manager/billing`;
+        if (window.location.pathname !== target) {
+          window.location.assign(target);
+        }
+      }
+    }
+
     if (
       error.response?.status !== 401 ||
       !originalRequest ||
